@@ -38,12 +38,19 @@ def init_db():
         password_hash TEXT NOT NULL,
         role TEXT NOT NULL,
         totp_secret TEXT,
+        is_totp_enabled INTEGER DEFAULT 0,
         failed_logins INTEGER DEFAULT 0,
         locked_until TEXT,
         is_active INTEGER DEFAULT 1,
         created_at TEXT NOT NULL
     );
     """)
+
+    # Ensure backward compatibility for existing databases without is_totp_enabled
+    cursor.execute("PRAGMA table_info(users);")
+    user_columns = [col[1] for col in cursor.fetchall()]
+    if "is_totp_enabled" not in user_columns:
+        cursor.execute("ALTER TABLE users ADD COLUMN is_totp_enabled INTEGER DEFAULT 0;")
 
     # Append-only audit log table
     cursor.execute("""

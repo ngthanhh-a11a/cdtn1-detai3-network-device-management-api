@@ -17,6 +17,13 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite:///./audit.db"
 
+    # Rate limiting & Security Hardening
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_GLOBAL: int = 120
+    RATE_LIMIT_LOGIN: int = 15
+    LOCKOUT_MAX_ATTEMPTS: int = 5
+    LOCKOUT_DURATION_MINUTES: int = 15
+
     # Default device settings
     DEVICE_TYPE: str = "cisco_ios"
 

@@ -196,6 +196,75 @@ try {
     Report-Step -Title "T10: Token gia mao bi tu choi" -IsPassed ($code -eq 401) -Detail "Tra ve dung HTTP 401 Unauthorized"
 }
 
+# ------------------------------------------------------------------------------
+# T11: Nang cao A - Two-Factor Authentication (TOTP 2FA)
+# ------------------------------------------------------------------------------
+try {
+    # 11.1 Setup TOTP de lay secret
+    $headers = @{ Authorization = "Bearer $ViewerToken" }
+    $setupRes = Invoke-RestMethod -Uri "$BaseUrl/auth/totp/setup" -Method Post -Headers $headers
+    $totpSecret = $setupRes.secret
+
+    # 11.2 Sinh ma OTP qua python venv
+    $pyExec = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
+    $otpCode = & $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())"
+    $otpCode = $otpCode.Trim()
+
+    # 11.3 Kich hoat 2FA voi ma OTP
+    $verifyBody = @{ code = $otpCode } | ConvertTo-Json
+    $verifyRes = Invoke-RestMethod -Uri "$BaseUrl/auth/totp/verify" -Method Post -Headers $headers -Body $verifyBody -ContentType "application/json"
+
+    # 11.4 Login khi chua nhap OTP -> bi chan HTTP 401
+    $loginNoOtpBlocked = $false
+    try {
+        $bodyNoOtp = @{ username = "viewer_user"; password = "viewer123" } | ConvertTo-Json
+        Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyNoOtp -ContentType "application/json"
+    } catch {
+        if ($_.Exception.Response.StatusCode.value__ -eq 401) { $loginNoOtpBlocked = $true }
+    }
+
+    # 11.5 Login kem OTP hop le -> thanh cong HTTP 200
+    $freshOtp = & $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())"
+    $bodyWithOtp = @{ username = "viewer_user"; password = "viewer123"; otp = $freshOtp.Trim() } | ConvertTo-Json
+    $loginOtpRes = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyWithOtp -ContentType "application/json"
+    $loginOtpOk = ($null -ne $loginOtpRes.access_token)
+
+    # 11.6 Tat 2FA de hoan tra trang thai ban dau
+    $disableBody = @{ password = "viewer123" } | ConvertTo-Json
+    Invoke-RestMethod -Uri "$BaseUrl/auth/totp/disable" -Method Post -Headers $headers -Body $disableBody -ContentType "application/json" | Out-Null
+
+    $t11Passed = ($verifyRes.status -eq "ok") -and $loginNoOtpBlocked -and $loginOtpOk
+    Report-Step -Title "T11: TOTP 2FA (Setup, Verify, Login yeu cau OTP, Disable)" -IsPassed $t11Passed -Detail "Chan login thieu OTP (401), chap nhan login dung OTP (200)"
+} catch {
+    Report-Step -Title "T11: TOTP 2FA" -IsPassed $false -Detail $_.Exception.Message
+}
+
+# ------------------------------------------------------------------------------
+# T12: Nang cao B - Khoa tai khoan sau 5 lan sai mat khau (HTTP 423 Locked)
+# ------------------------------------------------------------------------------
+try {
+    $lockTriggered = $false
+    for ($i = 1; $i -le 5; $i++) {
+        try {
+            $failBody = @{ username = "operator_user"; password = "wrong_password_test" } | ConvertTo-Json
+            Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $failBody -ContentType "application/json"
+        } catch {
+            $status = $_.Exception.Response.StatusCode.value__
+            if ($status -eq 423) {
+                $lockTriggered = $true
+            }
+        }
+    }
+
+    # Reset lai trang thai khoa trong DB
+    $pyExec = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
+    & docker compose exec -T api python -c "from src.api.auth import reset_failed_logins; reset_failed_logins('operator_user')" 2>$null
+
+    Report-Step -Title "T12: Khoa tai khoan khi sai >= 5 lan (HTTP 423 Locked)" -IsPassed $lockTriggered -Detail "Kich hoat thanh cong HTTP 423 Locked"
+} catch {
+    Report-Step -Title "T12: Khoa tai khoan" -IsPassed $false -Detail $_.Exception.Message
+}
+
 $summaryColor = if ($TotalFailed -eq 0) { "Green" } else { "Red" }
 Write-Host "==================================================================" -ForegroundColor Cyan
 Write-Host "KET QUA DEMO: $TotalPassed PASSED / $($TotalPassed + $TotalFailed) TOTAL" -ForegroundColor $summaryColor

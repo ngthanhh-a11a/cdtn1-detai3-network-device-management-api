@@ -28,6 +28,8 @@ def setup_test_database():
     original_r3_port = settings.DEVICE_R3_PORT
     original_host = settings.DEVICE_HOST
     original_port = settings.DEVICE_PORT
+    original_rate_global = settings.RATE_LIMIT_GLOBAL
+    original_rate_login = settings.RATE_LIMIT_LOGIN
 
     settings.DATABASE_URL = f"sqlite:///{test_db_path}"
     settings.ENVIRONMENT = "test"
@@ -39,6 +41,8 @@ def setup_test_database():
     settings.DEVICE_R3_PORT = 2222
     settings.DEVICE_HOST = "127.0.0.1"
     settings.DEVICE_PORT = 2222
+    settings.RATE_LIMIT_GLOBAL = 1000
+    settings.RATE_LIMIT_LOGIN = 500
 
     from src.api.database import init_db
     from scripts.seed_users import seed_users
@@ -59,6 +63,8 @@ def setup_test_database():
     settings.DEVICE_R3_PORT = original_r3_port
     settings.DEVICE_HOST = original_host
     settings.DEVICE_PORT = original_port
+    settings.RATE_LIMIT_GLOBAL = original_rate_global
+    settings.RATE_LIMIT_LOGIN = original_rate_login
     for ext in ("", "-wal", "-shm"):
         fpath = test_db_path + ext
         if os.path.exists(fpath):
@@ -66,6 +72,15 @@ def setup_test_database():
                 os.remove(fpath)
             except Exception:
                 pass
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    """Reset rate limiter and IP lockout state before and after each test."""
+    from src.api.rate_limiter import limiter
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture(scope="session")

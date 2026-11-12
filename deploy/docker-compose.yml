@@ -80,3 +80,4 @@ networks:
 volumes:
   sqlite_data:
     name: net_mgmt_sqlite_data
+

@@ -63,3 +63,22 @@ class VerifyChainResponse(BaseModel):
     is_valid: bool
     scanned_records: int
     message: str
+
+
+class TotpSetupResponse(BaseModel):
+    secret: str
+    provisioning_uri: str
+    instructions: str
+
+
+class TotpVerifyRequest(BaseModel):
+    code: str = Field(..., min_length=6, max_length=6)
+
+
+class TotpDisableRequest(BaseModel):
+    password: str = Field(..., min_length=1)
+
+
+class StatusMessageResponse(BaseModel):
+    status: str
+    detail: str

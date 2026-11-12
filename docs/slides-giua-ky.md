@@ -89,3 +89,4 @@
 | **Phút 7 - 8.5** | Demo Tính năng Kiểm toán Append-Only & Toàn vẹn chuỗi băm | - Dùng quyền Admin gọi `GET /audit/logs`: Chỉ rõ các vết `LOGIN_FAIL`, `DENIED`, `ALLOWED` được ghi nhận đầy đủ.<br>- Chạy script: `python scripts/verify_chain.py` $\rightarrow$ Báo toàn vẹn 100%.<br>- Thử thực hiện lệnh SQL `DELETE FROM audit_log` trong container $\rightarrow$ Bị SQLite Trigger chặn đứng. | Thuyết phục tuyệt đối về tính toàn vẹn và bất biến của dữ liệu kiểm toán. |
 | **Phút 8.5 - 9.5** | Chạy Script Tự động hóa Toàn diện `demo.ps1` | Chạy lệnh trong terminal: `powershell -File scripts/demo.ps1`<br>Cả 10 kịch bản T1 - T10 lần lượt hiện `[PASS]` màu xanh. | Chứng minh tính ổn định, tự động hóa cao và độ tin cậy của mã nguồn. |
 | **Phút 9.5 - 10** | Tóm tắt kết quả, định hướng giai đoạn tiếp theo và giải đáp câu hỏi | Trình chiếu Slide 5. Lắng nghe nhận xét và trả lời câu hỏi của Hội đồng/Giảng viên. | Chốt mốc giữa kỳ đạt loại Xuất sắc. |
+

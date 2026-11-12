@@ -2,10 +2,13 @@
 
 import asyncio
 from typing import Optional
+import pyotp
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, status
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
+from src.api.config import settings
 from src.api.models import (
     LoginRequest,
     TokenResponse,
@@ -16,6 +19,10 @@ from src.api.models import (
     HealthResponse,
     AuditLogsResponse,
     VerifyChainResponse,
+    TotpSetupResponse,
+    TotpVerifyRequest,
+    TotpDisableRequest,
+    StatusMessageResponse,
 )
 from src.api.database import init_db
 from src.api.auth import (
@@ -23,11 +30,18 @@ from src.api.auth import (
     verify_password,
     create_access_token,
     get_current_user,
+    is_account_locked,
+    record_failed_login,
+    reset_failed_logins,
+    setup_user_totp,
+    verify_and_enable_totp,
+    disable_user_totp,
 )
 from src.api.rbac import Role, get_allowed_commands_for_role
 from src.api.whitelist import validate_and_resolve_command
 from src.api.device import execute_device_command
 from src.api.audit import record_audit, query_audit_logs, verify_hash_chain
+from src.api.rate_limiter import limiter
 from scripts.seed_users import seed_users
 
 
@@ -55,6 +69,27 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def global_rate_limit_middleware(request: Request, call_next):
+    """Enforce global IP request rate limit across API endpoints."""
+    client_ip = get_client_ip(request)
+    if request.url.path not in ("/health", "/docs", "/openapi.json", "/redoc"):
+        try:
+            limiter.check_rate_limit(
+                f"global:{client_ip}",
+                limit=settings.RATE_LIMIT_GLOBAL,
+                window_seconds=60,
+            )
+        except HTTPException as exc:
+            return JSONResponse(
+                status_code=exc.status_code,
+                content={"detail": exc.detail},
+                headers=exc.headers or {},
+            )
+    response = await call_next(request)
+    return response
+
+
 def get_client_ip(request: Request) -> str:
     """Extract client source IP safely."""
     if request.client and request.client.host:
@@ -70,11 +105,24 @@ def health_check():
 
 @app.post("/auth/login", response_model=TokenResponse, tags=["Authentication"])
 def login(login_req: LoginRequest, request: Request):
-    """Authenticate with username and password to obtain a JWT bearer token."""
+    """Authenticate with username, password, and optional TOTP code to obtain a JWT token."""
     client_ip = get_client_ip(request)
+
+    # 1. Enforce login rate limit per client IP
+    limiter.check_rate_limit(
+        f"login:{client_ip}",
+        limit=settings.RATE_LIMIT_LOGIN,
+        window_seconds=60,
+    )
+
+    # 2. Enforce IP-level lockout after repeated failures
+    limiter.check_ip_lockout(client_ip)
+
+    # 3. Retrieve user record
     user = get_user_by_username(login_req.username)
 
-    if not user or not verify_password(login_req.password, user["password_hash"]):
+    if not user:
+        limiter.record_ip_failure(client_ip)
         record_audit(
             username=login_req.username,
             role="anonymous",
@@ -88,7 +136,95 @@ def login(login_req: LoginRequest, request: Request):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Success: record LOGIN_OK audit
+    # 4. Check account lockout status
+    if is_account_locked(user):
+        record_audit(
+            username=user["username"],
+            role=user["role"],
+            source_ip=client_ip,
+            status="LOGIN_FAIL",
+            command="POST /auth/login (ACCOUNT_LOCKED)",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+        )
+
+    # 5. Verify password
+    if not verify_password(login_req.password, user["password_hash"]):
+        limiter.record_ip_failure(client_ip)
+        lock_status = record_failed_login(user["username"])
+        if lock_status["locked"]:
+            record_audit(
+                username=user["username"],
+                role=user["role"],
+                source_ip=client_ip,
+                status="LOGIN_FAIL",
+                command="POST /auth/login (ACCOUNT_LOCKED)",
+            )
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+            )
+        else:
+            record_audit(
+                username=user["username"],
+                role=user["role"],
+                source_ip=client_ip,
+                status="LOGIN_FAIL",
+                command="POST /auth/login",
+            )
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid username or password.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+    # 6. Verify 2FA / TOTP if user enabled it
+    if user.get("is_totp_enabled") == 1 and user.get("totp_secret"):
+        otp_code = (login_req.otp or "").strip()
+        totp_valid = False
+        if otp_code:
+            try:
+                totp = pyotp.TOTP(user["totp_secret"])
+                totp_valid = totp.verify(otp_code, valid_window=1)
+            except Exception:
+                totp_valid = False
+
+        if not totp_valid:
+            limiter.record_ip_failure(client_ip)
+            lock_status = record_failed_login(user["username"])
+            if lock_status["locked"]:
+                record_audit(
+                    username=user["username"],
+                    role=user["role"],
+                    source_ip=client_ip,
+                    status="LOGIN_FAIL",
+                    command="POST /auth/login (ACCOUNT_LOCKED)",
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_423_LOCKED,
+                    detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+                )
+            else:
+                record_audit(
+                    username=user["username"],
+                    role=user["role"],
+                    source_ip=client_ip,
+                    status="LOGIN_FAIL",
+                    command="POST /auth/login (INVALID_OTP)",
+                )
+                # Confidential message: do not reveal whether 2FA is configured
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid username, password, or authentication code.",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+
+    # 7. Successful login: reset failed counters and return JWT token
+    reset_failed_logins(user["username"])
+    limiter.reset_ip_failures(client_ip)
+
     record_audit(
         username=user["username"],
         role=user["role"],
@@ -101,6 +237,103 @@ def login(login_req: LoginRequest, request: Request):
         data={"sub": user["username"], "role": user["role"]}
     )
     return TokenResponse(access_token=access_token)
+
+
+@app.post("/auth/totp/setup", response_model=TotpSetupResponse, tags=["Authentication"])
+def setup_totp(
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Generate a new TOTP secret and provisioning URI for 2FA onboarding."""
+    client_ip = get_client_ip(request)
+    secret, uri = setup_user_totp(current_user["username"])
+
+    record_audit(
+        username=current_user["username"],
+        role=current_user["role"].value,
+        source_ip=client_ip,
+        status="ALLOWED",
+        command="POST /auth/totp/setup",
+    )
+
+    return TotpSetupResponse(
+        secret=secret,
+        provisioning_uri=uri,
+        instructions="Scan QR code or enter secret into Authenticator app, then call POST /auth/totp/verify with initial 6-digit code.",
+    )
+
+
+@app.post("/auth/totp/verify", response_model=StatusMessageResponse, tags=["Authentication"])
+def verify_totp(
+    body: TotpVerifyRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Verify an initial 6-digit code to activate 2FA for the authenticated user."""
+    client_ip = get_client_ip(request)
+    success = verify_and_enable_totp(current_user["username"], body.code)
+
+    if not success:
+        record_audit(
+            username=current_user["username"],
+            role=current_user["role"].value,
+            source_ip=client_ip,
+            status="DENIED",
+            command="POST /auth/totp/verify (INVALID_CODE)",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid verification code. Please check the current 6-digit code in your authenticator app.",
+        )
+
+    record_audit(
+        username=current_user["username"],
+        role=current_user["role"].value,
+        source_ip=client_ip,
+        status="ALLOWED",
+        command="POST /auth/totp/verify (ENABLED)",
+    )
+    return StatusMessageResponse(
+        status="ok",
+        detail="Two-factor authentication successfully enabled.",
+    )
+
+
+@app.post("/auth/totp/disable", response_model=StatusMessageResponse, tags=["Authentication"])
+def disable_totp(
+    body: TotpDisableRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+):
+    """Disable 2FA for authenticated user upon validating current password."""
+    client_ip = get_client_ip(request)
+    user = get_user_by_username(current_user["username"])
+
+    if not user or not verify_password(body.password, user["password_hash"]):
+        record_audit(
+            username=current_user["username"],
+            role=current_user["role"].value,
+            source_ip=client_ip,
+            status="DENIED",
+            command="POST /auth/totp/disable (INVALID_PASSWORD)",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid password.",
+        )
+
+    disable_user_totp(current_user["username"])
+    record_audit(
+        username=current_user["username"],
+        role=current_user["role"].value,
+        source_ip=client_ip,
+        status="ALLOWED",
+        command="POST /auth/totp/disable",
+    )
+    return StatusMessageResponse(
+        status="ok",
+        detail="Two-factor authentication successfully disabled.",
+    )
 
 
 @app.get("/me", response_model=UserResponse, tags=["User"])

@@ -1,9 +1,10 @@
 """Authentication, user management from SQLite, and JWT token handling."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Tuple
 import bcrypt
 import jwt
+import pyotp
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -39,6 +40,119 @@ def get_user_by_username(username: str) -> Optional[Dict[str, Any]]:
     if not row:
         return None
     return dict(row)
+
+
+def is_account_locked(user: Dict[str, Any]) -> bool:
+    """Check if the user account is currently locked due to failed attempts."""
+    locked_until_str = user.get("locked_until")
+    if not locked_until_str:
+        return False
+
+    try:
+        locked_until_dt = datetime.fromisoformat(locked_until_str)
+        if datetime.now(timezone.utc) < locked_until_dt:
+            return True
+        else:
+            # Lockout expired, automatically reset
+            reset_failed_logins(user["username"])
+            return False
+    except Exception:
+        return False
+
+
+def record_failed_login(username: str) -> Dict[str, Any]:
+    """Increment failed login counter and lock account if threshold reached."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT failed_logins FROM users WHERE username = ?;", (username,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return {"locked": False, "failed_count": 0}
+
+    new_count = (row["failed_logins"] or 0) + 1
+    locked = False
+    locked_until = None
+
+    if new_count >= settings.LOCKOUT_MAX_ATTEMPTS:
+        locked = True
+        lock_dt = datetime.now(timezone.utc) + timedelta(minutes=settings.LOCKOUT_DURATION_MINUTES)
+        locked_until = lock_dt.isoformat()
+        cursor.execute(
+            "UPDATE users SET failed_logins = ?, locked_until = ? WHERE username = ?;",
+            (new_count, locked_until, username),
+        )
+    else:
+        cursor.execute(
+            "UPDATE users SET failed_logins = ? WHERE username = ?;",
+            (new_count, username),
+        )
+
+    conn.commit()
+    conn.close()
+    return {"locked": locked, "failed_count": new_count, "locked_until": locked_until}
+
+
+def reset_failed_logins(username: str) -> None:
+    """Reset failed login count and clear lockout timestamp."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE username = ?;",
+        (username,),
+    )
+    conn.commit()
+    conn.close()
+
+
+def setup_user_totp(username: str) -> Tuple[str, str]:
+    """Generate a new TOTP secret and provisioning URI (unconfirmed state)."""
+    secret = pyotp.random_base32()
+    uri = pyotp.totp.TOTP(secret).provisioning_uri(
+        name=username,
+        issuer_name="NetMgmtSecureAPI",
+    )
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET totp_secret = ?, is_totp_enabled = 0 WHERE username = ?;",
+        (secret, username),
+    )
+    conn.commit()
+    conn.close()
+    return secret, uri
+
+
+def verify_and_enable_totp(username: str, code: str) -> bool:
+    """Verify TOTP token against secret and activate 2FA for the account."""
+    user = get_user_by_username(username)
+    if not user or not user.get("totp_secret"):
+        return False
+
+    totp = pyotp.TOTP(user["totp_secret"])
+    if totp.verify(code.strip(), valid_window=1):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE users SET is_totp_enabled = 1 WHERE username = ?;",
+            (username,),
+        )
+        conn.commit()
+        conn.close()
+        return True
+    return False
+
+
+def disable_user_totp(username: str) -> None:
+    """Disable 2FA and remove TOTP secret for the user."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE users SET totp_secret = NULL, is_totp_enabled = 0 WHERE username = ?;",
+        (username,),
+    )
+    conn.commit()
+    conn.close()
 
 
 def create_access_token(
