@@ -200,3 +200,36 @@ def test_t10_token_expired_and_invalid(client):
     resp = client.get("/me", headers={"Authorization": f"Bearer {expired_token}"})
     assert resp.status_code == 401
     assert "expired" in resp.json()["detail"].lower()
+
+
+def test_unknown_device_id_returns_404(client):
+    """Unknown device_id in URL returns 404 Not Found."""
+    token = get_token_for(client, "admin_user", "admin123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    resp = client.post(
+        "/devices/router_nonexistent_99/commands",
+        json={"command": "show version"},
+        headers=headers,
+    )
+    assert resp.status_code == 404
+    assert "not in the registered device inventory" in resp.json()["detail"]
+
+
+def test_device_connection_failure_returns_502_or_504(client, monkeypatch):
+    """Device connection failure/timeout returns 502 or 504, never 500."""
+    from src.api.config import settings
+
+    # Temporarily point device port to an unused closed port
+    monkeypatch.setattr(settings, "DEVICE_PORT", 54321)
+
+    token = get_token_for(client, "admin_user", "admin123")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    resp = client.post(
+        "/devices/r1/commands",
+        json={"command": "show version"},
+        headers=headers,
+    )
+    assert resp.status_code in (502, 504)
+

@@ -45,3 +45,4 @@ def get_allowed_commands_for_role(role: Role) -> List[str]:
     """Return sorted list of allowed commands for the given role."""
     commands = ROLE_COMMAND_MATRIX.get(role, set())
     return sorted(list(commands))
+

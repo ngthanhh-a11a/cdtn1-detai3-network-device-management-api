@@ -38,3 +38,28 @@ class CommandResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     version: str = "1.0.0"
+
+
+class AuditLogEntry(BaseModel):
+    id: int
+    ts_utc: str
+    username: str
+    role: str
+    source_ip: str
+    device_id: Optional[str] = None
+    command: Optional[str] = None
+    status: str
+    device_output: Optional[str] = None
+    prev_hash: str
+    hash: str
+
+
+class AuditLogsResponse(BaseModel):
+    total: int
+    logs: List[AuditLogEntry]
+
+
+class VerifyChainResponse(BaseModel):
+    is_valid: bool
+    scanned_records: int
+    message: str

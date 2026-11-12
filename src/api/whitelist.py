@@ -57,3 +57,4 @@ def validate_and_resolve_command(raw_command: str, role: Role) -> str:
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Command validation failed.",
     )
+

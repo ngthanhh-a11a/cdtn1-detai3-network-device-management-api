@@ -1,13 +1,14 @@
-"""Authentication and JWT token handling."""
+"""Authentication, user management from SQLite, and JWT token handling."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict
+from typing import Optional, Dict, Any
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from src.api.config import settings
+from src.api.database import get_db_connection, init_db
 from src.api.rbac import Role
 
 security = HTTPBearer(auto_error=False)
@@ -27,24 +28,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     )
 
 
-# Seed users for Phase 2 (stored with bcrypt hashes)
-USERS_DB: Dict[str, Dict] = {
-    "viewer_user": {
-        "username": "viewer_user",
-        "password_hash": hash_password("viewer123"),
-        "role": Role.VIEWER,
-    },
-    "operator_user": {
-        "username": "operator_user",
-        "password_hash": hash_password("operator123"),
-        "role": Role.OPERATOR,
-    },
-    "admin_user": {
-        "username": "admin_user",
-        "password_hash": hash_password("admin123"),
-        "role": Role.ADMIN,
-    },
-}
+def get_user_by_username(username: str) -> Optional[Dict[str, Any]]:
+    """Retrieve user record from SQLite users table."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM users WHERE username = ?;", (username,))
+    row = cursor.fetchone()
+    conn.close()
+
+    if not row:
+        return None
+    return dict(row)
 
 
 def create_access_token(
@@ -67,10 +61,7 @@ def create_access_token(
 
 
 def decode_access_token(token: str) -> dict:
-    """Decodes and verifies a JWT access token.
-
-    Raises HTTPException 401 if expired or invalid.
-    """
+    """Decodes and verifies a JWT access token."""
     try:
         payload = jwt.decode(
             token,
@@ -114,6 +105,14 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    user = get_user_by_username(username)
+    if not user or not user.get("is_active"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account is inactive or no longer exists.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     try:
         role = Role(role_str)
     except ValueError:
@@ -123,4 +122,4 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return {"username": username, "role": role}
+    return {"username": username, "role": role, "user_id": user["id"]}

@@ -41,3 +41,4 @@ def client():
     """FastAPI TestClient fixture."""
     with TestClient(app) as c:
         yield c
+
