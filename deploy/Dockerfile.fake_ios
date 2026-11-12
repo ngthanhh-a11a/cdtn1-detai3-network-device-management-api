@@ -1,0 +1,25 @@
+# Dockerfile for Fake Cisco IOS SSH Server
+FROM python:3.12-slim
+
+RUN groupadd -g 10002 routergroup && \
+    useradd -u 10002 -g routergroup -s /bin/bash -m routeruser
+
+WORKDIR /app
+
+# Only need paramiko and cryptography for fake_ios
+COPY requirements.txt .
+RUN pip install --no-cache-dir paramiko cryptography
+
+COPY src/fake_ios/ /app/src/fake_ios/
+
+RUN chown -R routeruser:routergroup /app
+
+USER routeruser
+
+ENV PYTHONPATH=/app
+ENV HOST=0.0.0.0
+ENV PORT=22
+
+EXPOSE 22
+
+CMD ["python", "src/fake_ios/server.py", "22"]

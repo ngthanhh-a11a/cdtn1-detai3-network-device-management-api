@@ -1,4 +1,4 @@
-"""Seed default API users into SQLite database."""
+"""Seed API users into SQLite database with environment validation."""
 
 import os
 import sys
@@ -10,6 +10,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import bcrypt
+from src.api.config import settings
 from src.api.database import get_db_connection, init_db
 from src.api.rbac import Role
 
@@ -21,12 +22,35 @@ def hash_password(password: str) -> str:
 
 
 def seed_users():
-    """Seed or update initial system users from environment or secure defaults."""
+    """Seed or update initial system users.
+
+    In production: strictly requires passwords from environment.
+    In development/test: falls back to dev defaults.
+    """
     init_db()
 
-    viewer_pass = os.getenv("SEED_VIEWER_PASSWORD", "viewer123")
-    operator_pass = os.getenv("SEED_OPERATOR_PASSWORD", "operator123")
-    admin_pass = os.getenv("SEED_ADMIN_PASSWORD", "admin123")
+    is_prod = settings.ENVIRONMENT.lower() == "production"
+
+    viewer_pass = os.getenv("SEED_VIEWER_PASSWORD")
+    operator_pass = os.getenv("SEED_OPERATOR_PASSWORD")
+    admin_pass = os.getenv("SEED_ADMIN_PASSWORD")
+
+    if is_prod:
+        missing = []
+        if not viewer_pass:
+            missing.append("SEED_VIEWER_PASSWORD")
+        if not operator_pass:
+            missing.append("SEED_OPERATOR_PASSWORD")
+        if not admin_pass:
+            missing.append("SEED_ADMIN_PASSWORD")
+        if missing:
+            raise ValueError(
+                f"[SECURITY ERROR] Production mode requires environment variables: {', '.join(missing)}"
+            )
+    else:
+        viewer_pass = viewer_pass or "viewer123"
+        operator_pass = operator_pass or "operator123"
+        admin_pass = admin_pass or "admin123"
 
     initial_users = [
         {"username": "viewer_user", "password": viewer_pass, "role": Role.VIEWER.value},

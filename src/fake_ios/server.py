@@ -165,9 +165,9 @@ class FakeIOSServerInterface(paramiko.ServerInterface):
         return True
 
 
-def handle_shell(channel: paramiko.Channel, username: str, priv: int):
+def handle_shell(channel: paramiko.Channel, username: str, priv: int, hostname: str = "Router"):
     """Handles interactive IOS shell emulation."""
-    prompt = "Router>" if priv == 1 else "Router#"
+    prompt = f"{hostname}>" if priv == 1 else f"{hostname}#"
     
     try:
         # Send initial greeting/prompt
@@ -196,7 +196,7 @@ def handle_shell(channel: paramiko.Channel, username: str, priv: int):
 
                     # Built-in session controls
                     if cmd in ("exit", "quit"):
-                        channel.send("\r\n[Connection to Router closed]\r\n")
+                        channel.send(f"\r\n[Connection to {hostname} closed]\r\n")
                         channel.close()
                         return
 
@@ -228,7 +228,7 @@ def handle_shell(channel: paramiko.Channel, username: str, priv: int):
                             response = INVALID_CMD
                     elif norm_cmd == "show running-config":
                         if priv >= 15:
-                            response = SHOW_RUNNING_CONFIG
+                            response = SHOW_RUNNING_CONFIG.replace("hostname Router", f"hostname {hostname}")
                         else:
                             response = INVALID_CMD
                     else:
@@ -257,15 +257,24 @@ def handle_shell(channel: paramiko.Channel, username: str, priv: int):
             pass
 
 
-def run_fake_ios_server(host: str = "0.0.0.0", port: int = 2222, stop_event: threading.Event = None):
+def run_fake_ios_server(
+    host: str = "0.0.0.0",
+    port: int = 2222,
+    stop_event: threading.Event = None,
+    hostname: str = None,
+):
     """Run Fake IOS SSH server."""
+    actual_hostname = hostname or os.getenv("ROUTER_HOSTNAME") or "Router"
+    actual_port = int(os.getenv("PORT", port))
+    actual_host = os.getenv("HOST", host)
+
     host_key = get_or_create_host_key()
     server_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server_sock.bind((host, port))
+    server_sock.bind((actual_host, actual_port))
     server_sock.listen(10)
     server_sock.settimeout(1.0)
-    print(f"[*] Fake IOS SSH Server listening on {host}:{port}...")
+    print(f"[*] Fake IOS [{actual_hostname}] SSH Server listening on {actual_host}:{actual_port}...")
 
     try:
         while stop_event is None or not stop_event.is_set():
@@ -298,12 +307,16 @@ def run_fake_ios_server(host: str = "0.0.0.0", port: int = 2222, stop_event: thr
                 transport.close()
                 continue
 
-            t = threading.Thread(target=handle_shell, args=(chan, server.username, server.priv), daemon=True)
+            t = threading.Thread(
+                target=handle_shell,
+                args=(chan, server.username, server.priv, actual_hostname),
+                daemon=True,
+            )
             t.start()
     finally:
         server_sock.close()
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 2222
-    run_fake_ios_server(port=port)
+    cli_port = int(sys.argv[1]) if len(sys.argv) > 1 else 2222
+    run_fake_ios_server(port=cli_port)

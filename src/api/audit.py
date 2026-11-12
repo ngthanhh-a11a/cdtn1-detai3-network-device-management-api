@@ -172,3 +172,4 @@ def verify_hash_chain() -> Tuple[bool, str, int]:
         expected_prev = stored_hash
 
     return True, "Audit log hash chain is completely intact and valid.", count
+

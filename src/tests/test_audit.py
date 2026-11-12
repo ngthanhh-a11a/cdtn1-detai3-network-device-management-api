@@ -123,3 +123,4 @@ def test_hash_chain_detects_corrupted_data():
     # If h1 data was changed, recomputed hash won't match h1
     tampered_h1 = compute_row_hash(prev, "2026-01-01T00:00:00", "u1", "Admin", "1.1.1.1", "r1", "show version", "DENIED", "tampered")
     assert tampered_h1 != h1
+

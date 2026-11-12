@@ -35,8 +35,11 @@ src/fake_ios/ssh_host_rsa_key*
 
 # Databases
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 *.sqlite
+audit.db*
 data/
 
 # Testing & Coverage

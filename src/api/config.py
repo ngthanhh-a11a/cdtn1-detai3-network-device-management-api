@@ -18,9 +18,23 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./audit.db"
 
     # Default device settings
+    DEVICE_TYPE: str = "cisco_ios"
+
+    # Router 1
+    DEVICE_R1_HOST: str = "127.0.0.1"
+    DEVICE_R1_PORT: int = 2222
+
+    # Router 2
+    DEVICE_R2_HOST: str = "127.0.0.1"
+    DEVICE_R2_PORT: int = 2222
+
+    # Router 3
+    DEVICE_R3_HOST: str = "127.0.0.1"
+    DEVICE_R3_PORT: int = 2222
+
+    # Fallback legacy device host/port
     DEVICE_HOST: str = "127.0.0.1"
     DEVICE_PORT: int = 2222
-    DEVICE_TYPE: str = "cisco_ios"
 
     # Device credentials mapped to API roles
     DEVICE_USER_VIEWER: str = "viewer"
@@ -50,16 +64,39 @@ class Settings(BaseSettings):
 
     @property
     def registered_devices(self) -> Dict[str, Dict[str, Any]]:
-        """Pre-registered device inventory to prevent arbitrary host connecting."""
+        """Pre-registered device inventory (R1, R2, R3)."""
+        r1_host = self.DEVICE_R1_HOST if self.DEVICE_R1_HOST != "127.0.0.1" else self.DEVICE_HOST
+        r1_port = self.DEVICE_R1_PORT if self.DEVICE_R1_PORT != 2222 else self.DEVICE_PORT
+
         return {
             "r1": {
-                "host": self.DEVICE_HOST,
-                "port": self.DEVICE_PORT,
+                "host": r1_host,
+                "port": r1_port,
                 "device_type": self.DEVICE_TYPE,
             },
             "1": {
-                "host": self.DEVICE_HOST,
-                "port": self.DEVICE_PORT,
+                "host": r1_host,
+                "port": r1_port,
+                "device_type": self.DEVICE_TYPE,
+            },
+            "r2": {
+                "host": self.DEVICE_R2_HOST,
+                "port": self.DEVICE_R2_PORT,
+                "device_type": self.DEVICE_TYPE,
+            },
+            "2": {
+                "host": self.DEVICE_R2_HOST,
+                "port": self.DEVICE_R2_PORT,
+                "device_type": self.DEVICE_TYPE,
+            },
+            "r3": {
+                "host": self.DEVICE_R3_HOST,
+                "port": self.DEVICE_R3_PORT,
+                "device_type": self.DEVICE_TYPE,
+            },
+            "3": {
+                "host": self.DEVICE_R3_HOST,
+                "port": self.DEVICE_R3_PORT,
                 "device_type": self.DEVICE_TYPE,
             },
         }
