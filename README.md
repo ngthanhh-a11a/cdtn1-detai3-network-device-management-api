@@ -25,3 +25,4 @@ chuyende3/
 3. Cài đặt thư viện: `pip install -r requirements.txt`
 4. Khởi chạy Fake IOS: `python src/fake_ios/server.py`
 5. Chạy smoke test: `python scripts/netmiko_smoke.py`
+
