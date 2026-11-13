@@ -21,14 +21,14 @@ def test_t1_health(client):
 def test_t2_login(client):
     """T2: Login valid and invalid passwords."""
     # Valid login
-    resp = client.post("/auth/login", json={"username": "viewer_user", "password": "viewer123"})
+    resp = client.post("/auth/login", json={"username": "viewer", "password": "viewer123"})
     assert resp.status_code == 200
     data = resp.json()
     assert "access_token" in data
     assert data["token_type"] == "bearer"
 
     # Wrong password
-    resp = client.post("/auth/login", json={"username": "viewer_user", "password": "wrongpassword"})
+    resp = client.post("/auth/login", json={"username": "viewer", "password": "wrongpassword"})
     assert resp.status_code == 401
     assert "Invalid username or password" in resp.json()["detail"]
 
@@ -40,7 +40,7 @@ def test_t2_login(client):
 def test_me_and_allowed_commands(client):
     """Verify /me and /commands/allowed for each role."""
     # Viewer
-    token_viewer = get_token_for(client, "viewer_user", "viewer123")
+    token_viewer = get_token_for(client, "viewer", "viewer123")
     headers_viewer = {"Authorization": f"Bearer {token_viewer}"}
     me_resp = client.get("/me", headers=headers_viewer)
     assert me_resp.status_code == 200
@@ -51,7 +51,7 @@ def test_me_and_allowed_commands(client):
     assert allowed_resp.json()["allowed_commands"] == ["show ip interface brief", "show version"]
 
     # Operator
-    token_op = get_token_for(client, "operator_user", "operator123")
+    token_op = get_token_for(client, "operator", "operator123")
     headers_op = {"Authorization": f"Bearer {token_op}"}
     allowed_resp = client.get("/commands/allowed", headers=headers_op)
     assert allowed_resp.status_code == 200
@@ -59,7 +59,7 @@ def test_me_and_allowed_commands(client):
     assert "show running-config" not in allowed_resp.json()["allowed_commands"]
 
     # Admin
-    token_admin = get_token_for(client, "admin_user", "admin123")
+    token_admin = get_token_for(client, "admin", "admin123")
     headers_admin = {"Authorization": f"Bearer {token_admin}"}
     allowed_resp = client.get("/commands/allowed", headers=headers_admin)
     assert allowed_resp.status_code == 200
@@ -68,7 +68,7 @@ def test_me_and_allowed_commands(client):
 
 def test_t3_viewer_show_version(client, fake_ios_server):
     """T3: Viewer runs 'show version' successfully."""
-    token = get_token_for(client, "viewer_user", "viewer123")
+    token = get_token_for(client, "viewer", "viewer123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -84,7 +84,7 @@ def test_t3_viewer_show_version(client, fake_ios_server):
 
 def test_t4_viewer_show_running_config_forbidden(client, fake_ios_server):
     """T4: Viewer running 'show running-config' is rejected with 403 Forbidden."""
-    token = get_token_for(client, "viewer_user", "viewer123")
+    token = get_token_for(client, "viewer", "viewer123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -114,7 +114,7 @@ def test_t4_viewer_show_running_config_forbidden(client, fake_ios_server):
 )
 def test_t5_command_injection_rejected(client, fake_ios_server, payload):
     """T5: Command injection payloads are rejected before reaching device."""
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -127,7 +127,7 @@ def test_t5_command_injection_rejected(client, fake_ios_server, payload):
 
 def test_t5_unrecognized_command_rejected(client, fake_ios_server):
     """T5: Non-whitelisted command without injection chars is rejected with 403."""
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -140,7 +140,7 @@ def test_t5_unrecognized_command_rejected(client, fake_ios_server):
 
 def test_t6_operator_show_ip_route(client, fake_ios_server):
     """T6: Operator runs 'show ip route' successfully; 'show running-config' forbidden."""
-    token = get_token_for(client, "operator_user", "operator123")
+    token = get_token_for(client, "operator", "operator123")
     headers = {"Authorization": f"Bearer {token}"}
 
     # Allowed for operator
@@ -163,7 +163,7 @@ def test_t6_operator_show_ip_route(client, fake_ios_server):
 
 def test_t7_admin_show_running_config(client, fake_ios_server):
     """T7: Admin runs 'show running-config' successfully."""
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -186,7 +186,7 @@ def test_t10_token_expired_and_invalid(client):
     assert resp.status_code == 401
 
     # 3. Tampered token signature
-    valid_token = get_token_for(client, "viewer_user", "viewer123")
+    valid_token = get_token_for(client, "viewer", "viewer123")
     parts = valid_token.split(".")
     tampered_token = f"{parts[0]}.{parts[1]}.tamperedsig"
     resp = client.get("/me", headers={"Authorization": f"Bearer {tampered_token}"})
@@ -194,7 +194,7 @@ def test_t10_token_expired_and_invalid(client):
 
     # 4. Expired token
     expired_token = create_access_token(
-        data={"sub": "viewer_user", "role": "Viewer"},
+        data={"sub": "viewer", "role": "Viewer"},
         expires_delta=timedelta(seconds=-10),
     )
     resp = client.get("/me", headers={"Authorization": f"Bearer {expired_token}"})
@@ -204,7 +204,7 @@ def test_t10_token_expired_and_invalid(client):
 
 def test_unknown_device_id_returns_404(client):
     """Unknown device_id in URL returns 404 Not Found."""
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(
@@ -223,7 +223,7 @@ def test_device_connection_failure_returns_502_or_504(client, monkeypatch):
     # Temporarily point device port to an unused closed port
     monkeypatch.setattr(settings, "DEVICE_PORT", 54321)
 
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     resp = client.post(

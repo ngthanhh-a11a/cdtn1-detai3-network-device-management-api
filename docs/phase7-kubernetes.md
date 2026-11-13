@@ -76,7 +76,7 @@ Hệ thống được chuyển đổi từ mô hình Docker Compose sang cụm *
       image: cdtn1-api:latest
       command: ["python", "scripts/seed_users.py"]
   ```
-- Khi triển khai trên cụm sạch, Init Container sẽ tự động tạo bảng, cài đặt SQLite Triggers và seed 3 tài khoản mặc định (`viewer_user`, `operator_user`, `admin_user`) với mật khẩu đọc từ `Secret`.
+- Khi triển khai trên cụm sạch, Init Container sẽ tự động tạo bảng, cài đặt SQLite Triggers và seed 3 tài khoản mặc định (`viewer`, `operator`, `admin`) với mật khẩu đọc từ `Secret`.
 
 ### 3.3. Định danh mạng động CoreDNS
 - Không phụ thuộc vào IP tĩnh như Docker Compose (`172.20.0.11-13`).

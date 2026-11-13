@@ -10,6 +10,9 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import bcrypt
+from dotenv import load_dotenv
+load_dotenv()
+
 from src.api.config import settings
 from src.api.database import get_db_connection, init_db
 from src.api.rbac import Role
@@ -53,9 +56,9 @@ def seed_users():
         admin_pass = admin_pass or "admin123"
 
     initial_users = [
-        {"username": "viewer_user", "password": viewer_pass, "role": Role.VIEWER.value},
-        {"username": "operator_user", "password": operator_pass, "role": Role.OPERATOR.value},
-        {"username": "admin_user", "password": admin_pass, "role": Role.ADMIN.value},
+        {"username": "viewer", "password": viewer_pass, "role": Role.VIEWER.value},
+        {"username": "operator", "password": operator_pass, "role": Role.OPERATOR.value},
+        {"username": "admin", "password": admin_pass, "role": Role.ADMIN.value},
     ]
 
     conn = get_db_connection()

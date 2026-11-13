@@ -20,8 +20,8 @@ def get_token_for(client, username, password, otp=None):
 
 def test_t11_totp_setup_verify_and_login_flow(client):
     """T11: Complete TOTP flow - setup, verify, login with/without OTP, and disable."""
-    # 1. Login with viewer_user
-    token = get_token_for(client, "viewer_user", "viewer123")
+    # 1. Login with viewer
+    token = get_token_for(client, "viewer", "viewer123")
     headers = {"Authorization": f"Bearer {token}"}
 
     # 2. Setup TOTP: obtain secret and URI
@@ -53,7 +53,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
     # 5. Login without OTP -> 401 Unauthorized
     resp_no_otp = client.post(
         "/auth/login",
-        json={"username": "viewer_user", "password": "viewer123"},
+        json={"username": "viewer", "password": "viewer123"},
     )
     assert resp_no_otp.status_code == 401
     assert "Invalid username, password, or authentication code" in resp_no_otp.json()["detail"]
@@ -61,7 +61,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
     # 6. Login with wrong OTP -> 401 Unauthorized
     resp_wrong_otp = client.post(
         "/auth/login",
-        json={"username": "viewer_user", "password": "viewer123", "otp": "999999"},
+        json={"username": "viewer", "password": "viewer123", "otp": "999999"},
     )
     assert resp_wrong_otp.status_code == 401
     assert "Invalid username, password, or authentication code" in resp_wrong_otp.json()["detail"]
@@ -70,7 +70,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
     fresh_code = pyotp.TOTP(secret).now()
     resp_valid_otp = client.post(
         "/auth/login",
-        json={"username": "viewer_user", "password": "viewer123", "otp": fresh_code},
+        json={"username": "viewer", "password": "viewer123", "otp": fresh_code},
     )
     assert resp_valid_otp.status_code == 200
     assert "access_token" in resp_valid_otp.json()
@@ -96,14 +96,14 @@ def test_t11_totp_setup_verify_and_login_flow(client):
     # 10. Login again without OTP -> 200 OK
     resp_after_disable = client.post(
         "/auth/login",
-        json={"username": "viewer_user", "password": "viewer123"},
+        json={"username": "viewer", "password": "viewer123"},
     )
     assert resp_after_disable.status_code == 200
 
 
 def test_t12_account_lockout_after_five_failed_logins(client):
     """T12: Account is locked (HTTP 423) after 5 consecutive failed logins."""
-    username = "operator_user"
+    username = "operator"
 
     # Reset any previous attempts
     conn = get_db_connection()
@@ -166,11 +166,11 @@ def test_t12_login_rate_limiting_exceeded(client, monkeypatch):
 
     # 3 attempts should be accepted
     for _ in range(3):
-        resp = client.post("/auth/login", json={"username": "admin_user", "password": "wrongpassword"})
+        resp = client.post("/auth/login", json={"username": "admin", "password": "wrongpassword"})
         assert resp.status_code in (401, 200)
 
     # 4th attempt should exceed the limit -> 429
-    resp_exceeded = client.post("/auth/login", json={"username": "admin_user", "password": "wrongpassword"})
+    resp_exceeded = client.post("/auth/login", json={"username": "admin", "password": "wrongpassword"})
     assert resp_exceeded.status_code == 429
     assert "rate limit exceeded" in resp_exceeded.json()["detail"].lower()
     assert "Retry-After" in resp_exceeded.headers
@@ -178,7 +178,7 @@ def test_t12_login_rate_limiting_exceeded(client, monkeypatch):
 
 def test_t12_global_rate_limiting_middleware(client, monkeypatch):
     """T12: Global rate limit middleware blocks excessive requests with HTTP 429."""
-    token = get_token_for(client, "admin_user", "admin123")
+    token = get_token_for(client, "admin", "admin123")
     headers = {"Authorization": f"Bearer {token}"}
 
     # Set tight global limit and reset counters

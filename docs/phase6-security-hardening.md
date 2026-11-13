@@ -67,7 +67,7 @@ stateDiagram-v2
 1. **Khởi tạo Secret (`POST /auth/totp/setup`)**:
    - Yêu cầu người dùng đã xác thực bằng JWT Bearer token.
    - Trả về khóa bí mật Base32 và chuỗi URI chuẩn:
-     `otpauth://totp/NetMgmtSecureAPI:admin_user?secret=JBSWY3DPEHPK3PXP&issuer=NetMgmtSecureAPI`
+     `otpauth://totp/NetMgmtSecureAPI:admin?secret=JBSWY3DPEHPK3PXP&issuer=NetMgmtSecureAPI`
 2. **Kích hoạt an toàn (`POST /auth/totp/verify`)**:
    - Người dùng quét mã trên ứng dụng Authenticator và gửi mã 6 số lên server.
    - Server kiểm tra `pyotp.TOTP(secret).verify(code)`. Nếu thành công, cập nhật `is_totp_enabled = 1`.

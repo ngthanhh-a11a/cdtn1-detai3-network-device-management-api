@@ -48,7 +48,7 @@ $AdminToken = ""
 
 # 2.1 Login dung (Viewer)
 try {
-    $body = @{ username = "viewer_user"; password = "viewer123" } | ConvertTo-Json
+    $body = @{ username = "viewer"; password = "viewer123" } | ConvertTo-Json
     $res = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $body -ContentType "application/json"
     $ViewerToken = $res.access_token
     Report-Step -Title "T2.1: Login dung Viewer" -IsPassed ($ViewerToken.Length -gt 20) -Detail "Nhan access_token thanh cong"
@@ -58,11 +58,11 @@ try {
 
 # 2.2 Login dung (Operator & Admin)
 try {
-    $bodyOp = @{ username = "operator_user"; password = "operator123" } | ConvertTo-Json
+    $bodyOp = @{ username = "operator"; password = "operator123" } | ConvertTo-Json
     $resOp = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyOp -ContentType "application/json"
     $OperatorToken = $resOp.access_token
 
-    $bodyAdmin = @{ username = "admin_user"; password = "admin123" } | ConvertTo-Json
+    $bodyAdmin = @{ username = "admin"; password = "admin123" } | ConvertTo-Json
     $resAdmin = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyAdmin -ContentType "application/json"
     $AdminToken = $resAdmin.access_token
     $bothTokens = ($null -ne $OperatorToken) -and ($null -ne $AdminToken)
@@ -73,7 +73,7 @@ try {
 
 # 2.3 Login sai mat khau
 try {
-    $body = @{ username = "viewer_user"; password = "wrong_password" } | ConvertTo-Json
+    $body = @{ username = "viewer"; password = "wrong_password" } | ConvertTo-Json
     Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $body -ContentType "application/json"
     Report-Step -Title "T2.3: Login sai mat khau" -IsPassed $false -Detail "API khong chan mat khau sai"
 } catch {
@@ -219,7 +219,7 @@ try {
     # 11.4 Login khi chua nhap OTP -> bi chan HTTP 401
     $loginNoOtpBlocked = $false
     try {
-        $bodyNoOtp = @{ username = "viewer_user"; password = "viewer123" } | ConvertTo-Json
+        $bodyNoOtp = @{ username = "viewer"; password = "viewer123" } | ConvertTo-Json
         Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyNoOtp -ContentType "application/json"
     } catch {
         if ($_.Exception.Response.StatusCode.value__ -eq 401) { $loginNoOtpBlocked = $true }
@@ -227,7 +227,7 @@ try {
 
     # 11.5 Login kem OTP hop le -> thanh cong HTTP 200
     $freshOtp = & $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())"
-    $bodyWithOtp = @{ username = "viewer_user"; password = "viewer123"; otp = $freshOtp.Trim() } | ConvertTo-Json
+    $bodyWithOtp = @{ username = "viewer"; password = "viewer123"; otp = $freshOtp.Trim() } | ConvertTo-Json
     $loginOtpRes = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyWithOtp -ContentType "application/json"
     $loginOtpOk = ($null -ne $loginOtpRes.access_token)
 
@@ -248,7 +248,7 @@ try {
     $lockTriggered = $false
     for ($i = 1; $i -le 5; $i++) {
         try {
-            $failBody = @{ username = "operator_user"; password = "wrong_password_test" } | ConvertTo-Json
+            $failBody = @{ username = "operator"; password = "wrong_password_test" } | ConvertTo-Json
             Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $failBody -ContentType "application/json"
         } catch {
             $status = $_.Exception.Response.StatusCode.value__
@@ -260,7 +260,7 @@ try {
 
     # Reset lai trang thai khoa trong DB
     $pyExec = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
-    & docker compose exec -T api python -c "from src.api.auth import reset_failed_logins; reset_failed_logins('operator_user')" 2>$null
+    & docker compose exec -T api python -c "from src.api.auth import reset_failed_logins; reset_failed_logins('operator')" 2>$null
 
     Report-Step -Title "T12: Khoa tai khoan khi sai >= 5 lan (HTTP 423 Locked)" -IsPassed $lockTriggered -Detail "Kich hoat thanh cong HTTP 423 Locked"
 } catch {

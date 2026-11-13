@@ -64,9 +64,9 @@ chuyende3/
 
 | Người dùng API | Mật khẩu mẫu | Vai trò API | Privilege Cisco tương ứng | Lệnh được phép (JEA) |
 |---|---|---|:---:|---|
-| `viewer_user` | `viewer123` | **Viewer** | Level 1 | `show version`, `show ip interface brief` |
-| `operator_user` | `operator123` | **Operator** | Level 5 | + `show ip route`, `show interfaces` |
-| `admin_user` | `admin123` | **Admin** | Level 15 | + `show running-config` (Toàn quyền quản trị) |
+| `viewer` | `viewer123` | **Viewer** | Level 1 | `show version`, `show ip interface brief` |
+| `operator` | `operator123` | **Operator** | Level 5 | + `show ip route`, `show interfaces` |
+| `admin` | `admin123` | **Admin** | Level 15 | + `show running-config` (Toàn quyền quản trị) |
 
 ---
 

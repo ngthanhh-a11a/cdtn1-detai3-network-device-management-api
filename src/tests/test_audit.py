@@ -14,7 +14,7 @@ def test_t8_audit_logs_visibility(client, fake_ios_server):
     client.post("/auth/login", json={"username": "unknown_attacker", "password": "bad"})
 
     # Viewer login & allowed command
-    token_viewer = get_token_for(client, "viewer_user", "viewer123")
+    token_viewer = get_token_for(client, "viewer", "viewer123")
     headers_viewer = {"Authorization": f"Bearer {token_viewer}"}
     client.post("/devices/r1/commands", json={"command": "show version"}, headers=headers_viewer)
 
@@ -22,12 +22,12 @@ def test_t8_audit_logs_visibility(client, fake_ios_server):
     client.post("/devices/r1/commands", json={"command": "show running-config"}, headers=headers_viewer)
 
     # Operator login & command
-    token_op = get_token_for(client, "operator_user", "operator123")
+    token_op = get_token_for(client, "operator", "operator123")
     headers_op = {"Authorization": f"Bearer {token_op}"}
     client.post("/devices/r1/commands", json={"command": "show ip route"}, headers=headers_op)
 
     # Admin login
-    token_admin = get_token_for(client, "admin_user", "admin123")
+    token_admin = get_token_for(client, "admin", "admin123")
     headers_admin = {"Authorization": f"Bearer {token_admin}"}
 
     # 2. Admin retrieves logs: sees all actions
@@ -44,16 +44,16 @@ def test_t8_audit_logs_visibility(client, fake_ios_server):
     assert "ALLOWED" in statuses
     assert "DENIED" in statuses
     assert "unknown_attacker" in usernames
-    assert "viewer_user" in usernames
-    assert "operator_user" in usernames
+    assert "viewer" in usernames
+    assert "operator" in usernames
 
-    # 3. Viewer retrieves logs: only sees viewer_user
+    # 3. Viewer retrieves logs: only sees viewer
     viewer_logs_resp = client.get("/audit/logs", headers=headers_viewer)
     assert viewer_logs_resp.status_code == 200
     viewer_logs = viewer_logs_resp.json()["logs"]
 
     for entry in viewer_logs:
-        assert entry["username"] == "viewer_user"
+        assert entry["username"] == "viewer"
 
 
 def test_t9_sqlite_triggers_prevent_update_and_delete():
@@ -100,13 +100,13 @@ def test_hash_chain_integrity_and_tamper_detection(client):
     assert count > 0
 
     # 2. Admin endpoint verification
-    token_admin = get_token_for(client, "admin_user", "admin123")
+    token_admin = get_token_for(client, "admin", "admin123")
     resp = client.post("/audit/verify", headers={"Authorization": f"Bearer {token_admin}"})
     assert resp.status_code == 200
     assert resp.json()["is_valid"] is True
 
     # 3. Non-admin forbidden from verification endpoint
-    token_viewer = get_token_for(client, "viewer_user", "viewer123")
+    token_viewer = get_token_for(client, "viewer", "viewer123")
     resp_v = client.post("/audit/verify", headers={"Authorization": f"Bearer {token_viewer}"})
     assert resp_v.status_code == 403
 
