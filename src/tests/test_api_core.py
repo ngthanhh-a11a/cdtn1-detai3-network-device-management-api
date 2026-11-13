@@ -30,7 +30,7 @@ def test_t2_login(client):
     # Wrong password
     resp = client.post("/auth/login", json={"username": "viewer", "password": "wrongpassword"})
     assert resp.status_code == 401
-    assert "Invalid username or password" in resp.json()["detail"]
+    assert "Tên đăng nhập hoặc mật khẩu không chính xác" in resp.json()["detail"]
 
     # Nonexistent user
     resp = client.post("/auth/login", json={"username": "ghost_user", "password": "anypassword"})
@@ -93,7 +93,7 @@ def test_t4_viewer_show_running_config_forbidden(client, fake_ios_server):
         headers=headers,
     )
     assert resp.status_code == 403
-    assert "not authorized" in resp.json()["detail"].lower()
+    assert "không được cấp quyền" in resp.json()["detail"].lower()
 
 
 @pytest.mark.parametrize(
@@ -199,7 +199,7 @@ def test_t10_token_expired_and_invalid(client):
     )
     resp = client.get("/me", headers={"Authorization": f"Bearer {expired_token}"})
     assert resp.status_code == 401
-    assert "expired" in resp.json()["detail"].lower()
+    assert "hết hạn" in resp.json()["detail"].lower()
 
 
 def test_unknown_device_id_returns_404(client):
@@ -213,7 +213,7 @@ def test_unknown_device_id_returns_404(client):
         headers=headers,
     )
     assert resp.status_code == 404
-    assert "not in the registered device inventory" in resp.json()["detail"]
+    assert "không tồn tại trong danh mục thiết bị" in resp.json()["detail"]
 
 
 def test_device_connection_failure_returns_502_or_504(client, monkeypatch):

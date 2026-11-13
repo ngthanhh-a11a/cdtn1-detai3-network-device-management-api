@@ -12,9 +12,9 @@ from src.api.audit import verify_hash_chain
 
 
 def main():
-    print("[*] Verifying audit_log cryptographic hash chain...")
+    print("[*] Đang xác thực chuỗi băm mật mã của audit_log...")
     is_valid, message, count = verify_hash_chain()
-    print(f"[*] Total records scanned: {count}")
+    print(f"[*] Tổng số bản ghi đã quét: {count}")
     if is_valid:
         print(f"[SUCCESS] {message}")
         sys.exit(0)

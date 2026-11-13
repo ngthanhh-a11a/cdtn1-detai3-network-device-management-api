@@ -19,7 +19,7 @@ def get_device_credentials_for_role(role: Role) -> tuple[str, str]:
     else:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Role has no mapped device credentials.",
+            detail="Vai trò không được liên kết thông tin đăng nhập thiết bị.",
         )
 
 
@@ -35,7 +35,7 @@ def execute_device_command(device_id: str, command: str, role: Role) -> str:
     if target_key not in inventory:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Device '{device_id}' is not in the registered device inventory.",
+            detail=f"Thiết bị '{device_id}' không tồn tại trong danh mục thiết bị quản trị.",
         )
 
     dev_conf = inventory[target_key]
@@ -57,17 +57,17 @@ def execute_device_command(device_id: str, command: str, role: Role) -> str:
     except NetmikoAuthenticationException as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Device authentication failed for role '{role.value}': {str(e)}",
+            detail=f"Xác thực SSH thiết bị thất bại cho vai trò '{role.value}': {str(e)}",
         )
     except NetmikoTimeoutException as e:
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail=f"Device '{device_id}' timed out: {str(e)}",
+            detail=f"Quá thời gian kết nối tới thiết bị '{device_id}': {str(e)}",
         )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to connect to device '{device_id}': {str(e)}",
+            detail=f"Không thể kết nối SSH tới thiết bị '{device_id}': {str(e)}",
         )
 
     try:
@@ -81,7 +81,7 @@ def execute_device_command(device_id: str, command: str, role: Role) -> str:
             pass
         raise HTTPException(
             status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-            detail=f"Command execution timed out on device '{device_id}': {str(e)}",
+            detail=f"Quá thời gian thực thi lệnh trên thiết bị '{device_id}': {str(e)}",
         )
     except Exception as e:
         try:
@@ -90,5 +90,5 @@ def execute_device_command(device_id: str, command: str, role: Role) -> str:
             pass
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Failed to execute command on device '{device_id}': {str(e)}",
+            detail=f"Không thể thực thi lệnh trên thiết bị '{device_id}': {str(e)}",
         )

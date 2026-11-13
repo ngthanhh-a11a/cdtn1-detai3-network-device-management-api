@@ -54,8 +54,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Secure Network Device Management API",
-    description="Role-based Cisco IOS device management API with command whitelisting and append-only audit logging.",
+    title="Hệ Thống API Quản Trị Thiết Bị Mạng An Toàn",
+    description="API quản trị thiết bị Cisco IOS an toàn: Xác thực đa yếu tố (TOTP 2FA), phân quyền theo vai trò (JEA), chống Command Injection và kiểm toán chuỗi băm SHA-256.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -132,7 +132,7 @@ def login(login_req: LoginRequest, request: Request):
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid username or password.",
+            detail="Tên đăng nhập hoặc mật khẩu không chính xác.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -147,7 +147,7 @@ def login(login_req: LoginRequest, request: Request):
         )
         raise HTTPException(
             status_code=status.HTTP_423_LOCKED,
-            detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+            detail="Tài khoản đã bị tạm khóa do nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.",
         )
 
     # 5. Verify password
@@ -164,7 +164,7 @@ def login(login_req: LoginRequest, request: Request):
             )
             raise HTTPException(
                 status_code=status.HTTP_423_LOCKED,
-                detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+                detail="Tài khoản đã bị tạm khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút.",
             )
         else:
             record_audit(
@@ -176,7 +176,7 @@ def login(login_req: LoginRequest, request: Request):
             )
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid username or password.",
+                detail="Tên đăng nhập hoặc mật khẩu không chính xác.",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
@@ -204,7 +204,7 @@ def login(login_req: LoginRequest, request: Request):
                 )
                 raise HTTPException(
                     status_code=status.HTTP_423_LOCKED,
-                    detail="Account is locked due to too many failed login attempts. Try again in 15 minutes.",
+                    detail="Tài khoản đã bị tạm khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút.",
                 )
             else:
                 record_audit(
@@ -217,7 +217,7 @@ def login(login_req: LoginRequest, request: Request):
                 # Confidential message: do not reveal whether 2FA is configured
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Invalid username, password, or authentication code.",
+                    detail="Tên đăng nhập, mật khẩu hoặc mã xác thực không chính xác.",
                     headers={"WWW-Authenticate": "Bearer"},
                 )
 
@@ -259,7 +259,7 @@ def setup_totp(
     return TotpSetupResponse(
         secret=secret,
         provisioning_uri=uri,
-        instructions="Scan QR code or enter secret into Authenticator app, then call POST /auth/totp/verify with initial 6-digit code.",
+        instructions="Quét mã QR hoặc nhập khóa bí mật vào ứng dụng Authenticator, sau đó gửi mã 6 chữ số tới endpoint POST /auth/totp/verify để kích hoạt.",
     )
 
 
@@ -283,7 +283,7 @@ def verify_totp(
         )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid verification code. Please check the current 6-digit code in your authenticator app.",
+            detail="Mã xác thực 2FA không hợp lệ. Vui lòng kiểm tra lại mã 6 chữ số trên ứng dụng Authenticator.",
         )
 
     record_audit(
@@ -295,7 +295,7 @@ def verify_totp(
     )
     return StatusMessageResponse(
         status="ok",
-        detail="Two-factor authentication successfully enabled.",
+        detail="Kích hoạt xác thực 2 bước (TOTP 2FA) thành công.",
     )
 
 
@@ -319,7 +319,7 @@ def disable_totp(
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid password.",
+            detail="Mật khẩu xác nhận không chính xác.",
         )
 
     disable_user_totp(current_user["username"])
@@ -332,7 +332,7 @@ def disable_totp(
     )
     return StatusMessageResponse(
         status="ok",
-        detail="Two-factor authentication successfully disabled.",
+        detail="Đã tắt xác thực 2 bước (TOTP 2FA) thành công.",
     )
 
 
@@ -463,7 +463,7 @@ def verify_audit_chain(current_user: dict = Depends(get_current_user)):
     if current_user["role"] != Role.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only administrators are authorized to verify audit log integrity.",
+            detail="Chỉ Quản trị viên (Admin) mới có quyền xác thực tính toàn vẹn của nhật ký kiểm toán.",
         )
 
     is_valid, message, count = verify_hash_chain()

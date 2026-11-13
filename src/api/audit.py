@@ -145,7 +145,7 @@ def verify_hash_chain() -> Tuple[bool, str, int]:
         if stored_prev != expected_prev:
             return (
                 False,
-                f"Broken chain linkage at record id={row_id}. Expected prev_hash '{expected_prev}', got '{stored_prev}'.",
+                f"Phát hiện đứt gãy liên kết chuỗi băm tại bản ghi id={row_id}. prev_hash kỳ vọng '{expected_prev}', nhận được '{stored_prev}'.",
                 count,
             )
 
@@ -165,11 +165,11 @@ def verify_hash_chain() -> Tuple[bool, str, int]:
         if recalculated != stored_hash:
             return (
                 False,
-                f"Hash mismatch at record id={row_id}. Data has been tampered with!",
+                f"Phát hiện sai lệch giá trị băm tại bản ghi id={row_id}. Dữ liệu đã bị can thiệp sửa đổi trái phép!",
                 count,
             )
 
         expected_prev = stored_hash
 
-    return True, "Audit log hash chain is completely intact and valid.", count
+    return True, "Chuỗi băm nhật ký kiểm toán hoàn toàn nguyên vẹn và hợp lệ.", count
 

@@ -20,14 +20,14 @@ def validate_and_resolve_command(raw_command: str, role: Role) -> str:
     if not raw_command or len(raw_command) > MAX_COMMAND_LENGTH:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Command length must be between 1 and {MAX_COMMAND_LENGTH} characters.",
+            detail=f"Độ dài câu lệnh phải từ 1 đến {MAX_COMMAND_LENGTH} ký tự.",
         )
 
     for char in FORBIDDEN_CHARS:
         if char in raw_command:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=f"Command contains forbidden character: {repr(char)}",
+                detail=f"Lệnh chứa ký tự điều khiển nguy hiểm bị cấm: {repr(char)}",
             )
 
     # Normalize command: strip, collapse whitespace, lower-case
@@ -37,7 +37,7 @@ def validate_and_resolve_command(raw_command: str, role: Role) -> str:
     if normalized not in ALL_WHITELISTED_COMMANDS:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Command is not recognized in system whitelist.",
+            detail="Lệnh không nằm trong danh mục trắng (Whitelist) của hệ thống.",
         )
 
     # Must be allowed for the specific role
@@ -45,7 +45,7 @@ def validate_and_resolve_command(raw_command: str, role: Role) -> str:
     if normalized not in role_allowed:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Role '{role.value}' is not authorized to execute '{normalized}'.",
+            detail=f"Vai trò '{role.value}' không được cấp quyền thực thi lệnh '{normalized}'.",
         )
 
     # Return canonical whitelist constant
@@ -55,6 +55,6 @@ def validate_and_resolve_command(raw_command: str, role: Role) -> str:
 
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail="Command validation failed.",
+        detail="Xác thực câu lệnh thất bại.",
     )
 

@@ -34,7 +34,7 @@ class RateLimiter:
                 retry_after = max(1, int(window_seconds - (now - timestamps[0])))
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=f"Rate limit exceeded. Maximum {limit} requests per {window_seconds}s.",
+                    detail=f"Vượt quá giới hạn tần suất truy cập. Tối đa {limit} yêu cầu trong {window_seconds}s.",
                     headers={"Retry-After": str(retry_after)},
                 )
             timestamps.append(now)
@@ -61,7 +61,7 @@ class RateLimiter:
                 retry_after = max(1, int(window_sec - (now - failures[0])))
                 raise HTTPException(
                     status_code=status.HTTP_423_LOCKED,
-                    detail=f"Too many failed login attempts from this IP address. Temporarily locked for 15 minutes.",
+                    detail=f"Phát hiện quá nhiều lần đăng nhập thất bại từ địa chỉ IP này. Đã tạm khóa tài khoản 15 phút.",
                     headers={"Retry-After": str(retry_after)},
                 )
 

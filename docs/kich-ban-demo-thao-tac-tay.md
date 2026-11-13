@@ -91,7 +91,7 @@
      }
      ```
    - Bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Ngay lập tức, hệ thống từ chối yêu cầu và trả về mã lỗi HTTP `403 Forbidden` kèm thông báo: `Command 'show running-config' is not allowed for role VIEWER`. Lệnh nhạy cảm này hoàn toàn không được gửi đến router."*
+   - *Chỉ vào màn hình:* *"Ngay lập tức, hệ thống từ chối yêu cầu và trả về mã lỗi HTTP `403 Forbidden` kèm thông báo: `Vai trò 'viewer' không được cấp quyền thực thi lệnh 'show running-config'`. Lệnh nhạy cảm này hoàn toàn không được gửi đến router."*
 
 #### 2.2. Thao tác nâng quyền với `admin`:
 - **Lời thoại nói với Hội đồng:**
@@ -141,12 +141,12 @@
   1. Mở lại mục `POST /auth/login`.
   2. Điền: `username: "viewer"`, `password: "saimatkhaur"`.
   3. Bấm **Execute** lần lượt:
-     - *Lần 1, 2, 3, 4:* Hệ thống trả về `401 Unauthorized` kèm thông báo `Incorrect username or password`.
+     - *Lần 1, 2, 3, 4:* Hệ thống trả về `401 Unauthorized` kèm thông báo `Tên đăng nhập hoặc mật khẩu không chính xác.`
      - *Lần 5:* Hệ thống kích hoạt cơ chế khóa và trả về mã lỗi đặc thù:
        ```json
        HTTP 423 Locked
        {
-         "detail": "Account 'viewer' is locked due to too many failed login attempts. Try again in 15 minutes."
+         "detail": "Tài khoản đã bị tạm khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút."
        }
        ```
   4. Thử gõ lại đúng mật khẩu `viewer123` và bấm **Execute**:
@@ -166,7 +166,7 @@
      - *"Đây là nhật ký kiểm toán. Thầy Cô có thể thấy rõ các bản ghi mà em vừa thao tác: sự kiện `LOGIN_FAIL`, `ACCOUNT_LOCKED` của user viewer, sự kiện `DENIED` khi viewer cố chạy lệnh cấu hình, và sự kiện `ALLOWED` của admin."*
      - *"Mỗi dòng đều chứa trường `prev_hash` và `record_hash` được tính toán bằng hàm băm mật mã SHA-256, liên kết chặt chẽ bản ghi hiện tại với bản ghi trước đó như một cuốn sổ cái blockchain."*
   4. Mở mục `POST /audit/verify` $\rightarrow$ bấm **Try it out** $\rightarrow$ bấm **Execute**.
-  5. *Chỉ vào màn hình:* *"Hệ thống duyệt toàn bộ chuỗi băm và phản hồi `is_valid: true` kèm thông báo: `Audit log hash chain is completely valid`. Nếu bất kỳ ai can thiệp trực tiếp vào file CSDL SQLite để sửa đổi hay xóa dấu vết, hàm xác thực này sẽ lập tức báo `is_valid: false` và chỉ ra chính xác dòng bị giả mạo."*
+  5. *Chỉ vào màn hình:* *"Hệ thống duyệt toàn bộ chuỗi băm và phản hồi `is_valid: true` kèm thông báo: `Chuỗi băm nhật ký kiểm toán hoàn toàn nguyên vẹn và hợp lệ.`. Nếu bất kỳ ai can thiệp trực tiếp vào file CSDL SQLite để sửa đổi hay xóa dấu vết, hàm xác thực này sẽ lập tức báo `is_valid: false` và chỉ ra chính xác dòng bị giả mạo."*
 
 ---
 

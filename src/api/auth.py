@@ -186,13 +186,13 @@ def decode_access_token(token: str) -> dict:
     except jwt.ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token has expired.",
+            detail="Phiên đăng nhập đã hết hạn (Token expired).",
             headers={"WWW-Authenticate": "Bearer"},
         )
     except jwt.InvalidTokenError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid authentication token.",
+            detail="Mã xác thực JWT không hợp lệ hoặc đã bị giả mạo.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -204,7 +204,7 @@ def get_current_user(
     if not credentials or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication credentials were not provided.",
+            detail="Yêu cầu chưa được đính kèm token xác thực.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -215,7 +215,7 @@ def get_current_user(
     if not username or not role_str:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload.",
+            detail="Nội dung payload của token không hợp lệ.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -223,7 +223,7 @@ def get_current_user(
     if not user or not user.get("is_active"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account is inactive or no longer exists.",
+            detail="Tài khoản người dùng đã bị vô hiệu hóa hoặc không tồn tại.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
@@ -232,7 +232,7 @@ def get_current_user(
     except ValueError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Unknown role in token payload.",
+            detail="Vai trò trong token không hợp lệ.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

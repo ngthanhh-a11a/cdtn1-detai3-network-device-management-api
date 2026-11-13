@@ -48,7 +48,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
         json={"code": valid_code},
     )
     assert verify_resp.status_code == 200
-    assert "successfully enabled" in verify_resp.json()["detail"].lower()
+    assert "thành công" in verify_resp.json()["detail"].lower()
 
     # 5. Login without OTP -> 401 Unauthorized
     resp_no_otp = client.post(
@@ -56,7 +56,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
         json={"username": "viewer", "password": "viewer123"},
     )
     assert resp_no_otp.status_code == 401
-    assert "Invalid username, password, or authentication code" in resp_no_otp.json()["detail"]
+    assert "Tên đăng nhập, mật khẩu hoặc mã xác thực không chính xác" in resp_no_otp.json()["detail"]
 
     # 6. Login with wrong OTP -> 401 Unauthorized
     resp_wrong_otp = client.post(
@@ -64,7 +64,7 @@ def test_t11_totp_setup_verify_and_login_flow(client):
         json={"username": "viewer", "password": "viewer123", "otp": "999999"},
     )
     assert resp_wrong_otp.status_code == 401
-    assert "Invalid username, password, or authentication code" in resp_wrong_otp.json()["detail"]
+    assert "Tên đăng nhập, mật khẩu hoặc mã xác thực không chính xác" in resp_wrong_otp.json()["detail"]
 
     # 7. Login with valid OTP -> 200 OK
     fresh_code = pyotp.TOTP(secret).now()
@@ -119,7 +119,7 @@ def test_t12_account_lockout_after_five_failed_logins(client):
     # Attempt 5: triggers 423 Locked
     resp_fifth = client.post("/auth/login", json={"username": username, "password": "wrongpassword"})
     assert resp_fifth.status_code == 423
-    assert "locked" in resp_fifth.json()["detail"].lower()
+    assert "khóa" in resp_fifth.json()["detail"].lower()
 
     # Attempt 6 with CORRECT password: still rejected with 423 Locked
     resp_correct_pw_while_locked = client.post(
@@ -127,7 +127,7 @@ def test_t12_account_lockout_after_five_failed_logins(client):
         json={"username": username, "password": "operator123"},
     )
     assert resp_correct_pw_while_locked.status_code == 423
-    assert "locked" in resp_correct_pw_while_locked.json()["detail"].lower()
+    assert "khóa" in resp_correct_pw_while_locked.json()["detail"].lower()
 
     # Verify audit log recorded the lockout
     conn = get_db_connection()
@@ -172,7 +172,7 @@ def test_t12_login_rate_limiting_exceeded(client, monkeypatch):
     # 4th attempt should exceed the limit -> 429
     resp_exceeded = client.post("/auth/login", json={"username": "admin", "password": "wrongpassword"})
     assert resp_exceeded.status_code == 429
-    assert "rate limit exceeded" in resp_exceeded.json()["detail"].lower()
+    assert "tần suất" in resp_exceeded.json()["detail"].lower()
     assert "Retry-After" in resp_exceeded.headers
 
 
@@ -193,5 +193,5 @@ def test_t12_global_rate_limiting_middleware(client, monkeypatch):
     # 5th call exceeds global rate limit
     resp_exceeded = client.get("/me", headers=headers)
     assert resp_exceeded.status_code == 429
-    assert "rate limit exceeded" in resp_exceeded.json()["detail"].lower()
+    assert "tần suất" in resp_exceeded.json()["detail"].lower()
     assert "Retry-After" in resp_exceeded.headers

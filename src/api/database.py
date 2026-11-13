@@ -10,7 +10,11 @@ def get_db_path() -> str:
     """Extract SQLite file path from DATABASE_URL."""
     db_url = settings.DATABASE_URL
     if db_url.startswith("sqlite:///"):
-        return db_url.replace("sqlite:///", "")
+        raw_path = db_url.replace("sqlite:///", "")
+        # On Windows host (outside Docker Linux container), /app/data points to C:\app\data which lacks write access
+        if os.name == "nt" and raw_path.startswith("/app/data"):
+            return "audit.db"
+        return raw_path
     return "audit.db"
 
 
