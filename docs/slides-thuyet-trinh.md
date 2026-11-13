@@ -101,6 +101,8 @@
 ---
 
 ## PHẦN 2: KỊCH BẢN DEMO THỰC TẾ 10 - 15 PHÚT (TỪNG PHÚT)
+> [!TIP]
+> Bản hướng dẫn chi tiết từng câu nói, từng cú click chuột và vị trí chỉ tay trên màn hình: Xem tại [kich-ban-demo-thao-tac-tay.md](file:///c:/Users/ADMIN/Desktop/cdtn1/docs/kich-ban-demo-thao-tac-tay.md).
 
 | Thời gian | Nội dung trình bày | Thao tác trên màn hình / Lệnh thực hiện | Mục tiêu đạt được |
 |---|---|---|---|
