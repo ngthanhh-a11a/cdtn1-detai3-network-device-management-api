@@ -57,3 +57,4 @@ Write-Host "`n[TRUY CAP HE THONG]" -ForegroundColor Cyan
 Write-Host "- Swagger UI qua NodePort: http://localhost:30080/docs" -ForegroundColor Yellow
 Write-Host "- Hoac port-forward:       kubectl port-forward -n netsec svc/netsec-api-service 8000:8000" -ForegroundColor Yellow
 Write-Host "- Chay kiem thu K8s:       powershell -File scripts/demo-k8s.ps1" -ForegroundColor Yellow
+

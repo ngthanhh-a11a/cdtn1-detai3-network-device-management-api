@@ -1,4 +1,4 @@
-﻿# Script verification for Kubernetes Cluster Deployment (Phase 7)
+# Script verification for Kubernetes Cluster Deployment (Phase 7)
 Write-Host "==================================================================" -ForegroundColor Cyan
 Write-Host "  NETSECURE API - KIEM THU TUDONG CUM KUBERNETES (PHASE 7)        " -ForegroundColor Cyan
 Write-Host "==================================================================" -ForegroundColor Cyan
@@ -36,3 +36,4 @@ if (-not $isNodePortAccessible) {
 # 3. Execute demo.ps1 with target Kubernetes URL
 Write-Host "`nDang chay bo kiem thu T1 - T12 tren cum Kubernetes ($targetUrl)...`n" -ForegroundColor Yellow
 & "$PSScriptRoot/demo.ps1" -BaseUrl $targetUrl
+

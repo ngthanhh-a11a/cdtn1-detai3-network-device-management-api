@@ -117,3 +117,4 @@ Script sẽ kiểm tra phản hồi qua `NodePort 30080` (hoặc cổng `8000` n
   kubectl port-forward -n netsec svc/netsec-api-service 8000:8000
   ```
   Và mở `http://localhost:8000/docs`.
+

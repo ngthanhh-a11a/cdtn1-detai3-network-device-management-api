@@ -42,14 +42,15 @@ Start-Process "http://localhost:8000/docs"
 
 ```
 chuyende3/
-├─ docs/            # Báo cáo kỹ thuật, slide thuyết trình và kịch bản demo 10 phút
-│  ├─ slides-giua-ky.md           # Slide và kịch bản demo giữa kỳ
-│  └─ phase6-security-hardening.md # Đặc tả bảo mật chi tiết Phase 6
+├─ docs/            # Báo cáo kỹ thuật, slide thuyết trình và kịch bản demo
+│  ├─ slides-thuyet-trinh.md        # Slide thuyết trình toàn diện 8 trang & kịch bản demo 15 phút
+│  ├─ phase6-security-hardening.md  # Đặc tả kiến trúc gia cố bảo mật (TOTP, Lockout, Rate Limit)
+│  └─ phase7-kubernetes.md          # Tài liệu kỹ thuật triển khai Kubernetes
 ├─ src/
 │  ├─ api/          # FastAPI app (main.py, auth.py, rbac.py, whitelist.py, device.py, audit.py, database.py, rate_limiter.py)
 │  ├─ fake_ios/     # SSH Server giả lập Cisco IOS đa thiết bị (Paramiko)
 │  └─ tests/        # Bộ kiểm thử tự động toàn diện (33 tests pytest)
-├─ deploy/          # Dockerfile.api, Dockerfile.fake_ios, docker-compose.yml
+├─ deploy/          # Dockerfile.api, Dockerfile.fake_ios, docker-compose.yml, k8s/ manifests
 ├─ configs/         # File cấu hình mẫu an toàn .env.example
 ├─ scripts/         # Script seed_users.py, verify_chain.py, demo.ps1, netmiko_smoke.py
 ├─ docker-compose.yml
