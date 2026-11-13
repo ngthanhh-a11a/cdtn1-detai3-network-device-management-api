@@ -1,8 +1,10 @@
 # ==============================================================================
-# Script Demo Giua Ky: Kiem thu tu dong T1 - T10 qua REST API
+# Script Demo Giua Ky: Kiem thu tu dong T1 - T12 qua REST API
 # ==============================================================================
+param(
+    [string]$BaseUrl = "http://localhost:8000"
+)
 
-$BaseUrl = "http://localhost:8000"
 $TotalPassed = 0
 $TotalFailed = 0
 

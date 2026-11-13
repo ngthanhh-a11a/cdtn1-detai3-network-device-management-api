@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: netsec-config
+  namespace: netsec
+data:
+  ENVIRONMENT: "production"
+  DATABASE_URL: "sqlite:////app/data/audit.db"
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  DEVICE_TYPE: "cisco_ios"
+  DEVICE_R1_HOST: "router-r1"
+  DEVICE_R1_PORT: "22"
+  DEVICE_R2_HOST: "router-r2"
+  DEVICE_R2_PORT: "22"
+  DEVICE_R3_HOST: "router-r3"
+  DEVICE_R3_PORT: "22"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_GLOBAL: "120"
+  RATE_LIMIT_LOGIN: "15"
+  LOCKOUT_MAX_ATTEMPTS: "5"
+  LOCKOUT_DURATION_MINUTES: "15"

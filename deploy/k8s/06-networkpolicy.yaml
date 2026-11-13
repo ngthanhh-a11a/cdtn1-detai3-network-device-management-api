@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-routers-zero-trust
+  namespace: netsec
+spec:
+  podSelector:
+    matchLabels:
+      tier: router
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: netsec-api
+      ports:
+        - protocol: TCP
+          port: 22

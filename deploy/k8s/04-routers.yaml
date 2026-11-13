@@ -1,0 +1,173 @@
+# Router R1
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-ios-r1
+  namespace: netsec
+  labels:
+    app: fake-ios
+    tier: router
+    router: r1
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-ios
+      router: r1
+  template:
+    metadata:
+      labels:
+        app: fake-ios
+        tier: router
+        router: r1
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+      containers:
+        - name: router-r1
+          image: cdtn1-fake-ios:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROUTER_HOSTNAME
+              value: "R1"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "22"
+          ports:
+            - containerPort: 22
+              name: ssh
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: router-r1
+  namespace: netsec
+  labels:
+    tier: router
+spec:
+  type: ClusterIP
+  selector:
+    app: fake-ios
+    router: r1
+  ports:
+    - port: 22
+      targetPort: 22
+      name: ssh
+---
+# Router R2
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-ios-r2
+  namespace: netsec
+  labels:
+    app: fake-ios
+    tier: router
+    router: r2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-ios
+      router: r2
+  template:
+    metadata:
+      labels:
+        app: fake-ios
+        tier: router
+        router: r2
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+      containers:
+        - name: router-r2
+          image: cdtn1-fake-ios:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROUTER_HOSTNAME
+              value: "R2"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "22"
+          ports:
+            - containerPort: 22
+              name: ssh
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: router-r2
+  namespace: netsec
+  labels:
+    tier: router
+spec:
+  type: ClusterIP
+  selector:
+    app: fake-ios
+    router: r2
+  ports:
+    - port: 22
+      targetPort: 22
+      name: ssh
+---
+# Router R3
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-ios-r3
+  namespace: netsec
+  labels:
+    app: fake-ios
+    tier: router
+    router: r3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-ios
+      router: r3
+  template:
+    metadata:
+      labels:
+        app: fake-ios
+        tier: router
+        router: r3
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+      containers:
+        - name: router-r3
+          image: cdtn1-fake-ios:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ROUTER_HOSTNAME
+              value: "R3"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: PORT
+              value: "22"
+          ports:
+            - containerPort: 22
+              name: ssh
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: router-r3
+  namespace: netsec
+  labels:
+    tier: router
+spec:
+  type: ClusterIP
+  selector:
+    app: fake-ios
+    router: r3
+  ports:
+    - port: 22
+      targetPort: 22
+      name: ssh
