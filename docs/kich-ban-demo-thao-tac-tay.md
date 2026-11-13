@@ -206,3 +206,4 @@
 - **Lời kết tự tin:**
   > *"Kính thưa Quý Thầy Cô trong Hội đồng, phần trình diễn vừa rồi đã chứng minh hệ thống hoàn thành 100% các mục tiêu đồ án đề ra từ kiến trúc mạng cô lập, phân quyền JEA 2 lớp, chống Command Injection, kiểm toán chuỗi băm bất biến và các tính năng gia cố bảo mật nâng cao TOTP 2FA, Account Lockout.*  
   > *Em xin trân trọng cảm ơn Thầy Cô đã chú ý lắng nghe và em rất mong nhận được những câu hỏi, góp ý từ Hội đồng để hoàn thiện đồ án tốt hơn nữa. Em xin cảm ơn!"*
+
