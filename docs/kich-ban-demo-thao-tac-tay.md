@@ -132,15 +132,41 @@
 
 ---
 
-### BƯỚC 4: GIA CỐ BẢO MẬT — ACCOUNT LOCKOUT CHỐNG BRUTE-FORCE (2 Phút)
+### BƯỚC 4: GIA CỐ BẢO MẬT NÂNG CAO (PHASE 6) — TOTP 2FA & ACCOUNT LOCKOUT (3 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Để ngăn chặn các cuộc tấn công dò mật khẩu tự động (Brute-Force), hệ thống triển khai cơ chế Account Lockout: sau 5 lần liên tiếp đăng nhập thất bại, tài khoản sẽ tự động bị khóa trong 15 phút theo chuẩn HTTP 423 Locked."*
+  > *"Để đạt điểm xuất sắc cho 2 mục bảo mật nâng cao của Phase 6, hệ thống triển khai: (1) Xác thực đa yếu tố TOTP 2FA theo chuẩn RFC 6238 và (2) Cơ chế khóa tài khoản tự động Account Lockout chống tấn công dò mật khẩu Brute-Force."*
 
-- **Thao tác tay trên màn hình:**
-  1. Mở lại mục `POST /auth/login`.
-  2. Điền: `username: "viewer"`, `password: "saimatkhaur"`.
-  3. Bấm **Execute** lần lượt:
+#### 4.1. Demo Xác thực 2 bước TOTP 2FA (RFC 6238):
+1. **Khởi tạo Secret 2FA (`POST /auth/totp/setup`):**
+   - Đảm bảo Swagger UI đang Authorize bằng tài khoản `admin`.
+   - Tìm mục `POST /auth/totp/setup` $\rightarrow$ bấm **Try it out** $\rightarrow$ bấm **Execute**.
+   - *Chỉ vào màn hình:* *"Hệ thống sinh khóa bí mật Base32 ngẫu nhiên (160-bit entropy) và URI chuẩn `otpauth://` tương thích Google Authenticator / Microsoft Authenticator."*
+   - Copy chuỗi trong trường `"secret": "..."` (ví dụ: `JBSWY3DPEHPK3PXP`).
+
+2. **Kích hoạt an toàn (`POST /auth/totp/verify`):**
+   - Mở mục `POST /auth/totp/verify` $\rightarrow$ bấm **Try it out**.
+   - Mở nhanh 1 cửa sổ PowerShell phụ gõ lệnh lấy mã 6 số tức thì từ secret:
+     ```powershell
+     python -c "import pyotp; print(pyotp.TOTP('DÁN_SECRET_VÀO_ĐÂY').now())"
+     ```
+   - Nhập mã 6 số nhận được vào Request body `{"code": "123456"}` $\rightarrow$ bấm **Execute**.
+   - *Chỉ vào màn hình:* *"Hệ thống phản hồi HTTP `200 OK`: `Kích hoạt xác thực 2 bước (TOTP 2FA) thành công.`. Cờ `is_totp_enabled` trong CSDL được bật sang 1."*
+
+3. **Thách thức đăng nhập bắt buộc có OTP:**
+   - Mở lại mục `POST /auth/login`, nhập `username: "admin"`, `password: "admin123"`, để trống trường `otp` $\rightarrow$ bấm **Execute**.
+   - *Chỉ vào màn hình:* *"Ngay lập tức, hệ thống từ chối đăng nhập với HTTP `401 Unauthorized` vì tài khoản đã bật bảo vệ 2FA nhưng không có mã OTP."*
+   - Lấy mã OTP mới và điền vào ô `"otp": "..."` $\rightarrow$ bấm **Execute**.
+   - *Chỉ vào màn hình:* *"Khi có đủ cả 2 yếu tố (mật khẩu tĩnh + mã OTP thời gian thực), hệ thống mới cấp phát access token JWT thành công."*
+
+4. **Tắt 2FA để trả về trạng thái ban đầu (`POST /auth/totp/disable`):**
+   - Mở mục `POST /auth/totp/disable` $\rightarrow$ nhập `{"password": "admin123"}` $\rightarrow$ bấm **Execute** $\rightarrow$ HTTP `200 OK` đã tắt 2FA an toàn.
+
+#### 4.2. Demo Khóa tài khoản chống Brute-Force (Account Lockout):
+1. **Thao tác cố tình nhập sai mật khẩu 5 lần:**
+   - Mở lại mục `POST /auth/login`.
+   - Điền: `username: "viewer"`, `password: "saimatkhaur"`.
+   - Bấm **Execute** lần lượt:
      - *Lần 1, 2, 3, 4:* Hệ thống trả về `401 Unauthorized` kèm thông báo `Tên đăng nhập hoặc mật khẩu không chính xác.`
      - *Lần 5:* Hệ thống kích hoạt cơ chế khóa và trả về mã lỗi đặc thù:
        ```json
@@ -149,8 +175,9 @@
          "detail": "Tài khoản đã bị tạm khóa do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau 15 phút."
        }
        ```
-  4. Thử gõ lại đúng mật khẩu `viewer123` và bấm **Execute**:
-     - *Chỉ vào màn hình:* *"Dù người dùng lúc này có gõ đúng mật khẩu thật, hệ thống vẫn kiên quyết từ chối với HTTP `423 Locked`. Đồng thời, hệ thống tự động bỏ qua thuật toán băm Bcrypt tốn CPU khi tài khoản đang bị khóa, triệt tiêu nguy cơ tấn công từ chối dịch vụ CPU Exhaustion."*
+2. **Kiểm tra cơ chế phòng thủ DoS CPU:**
+   - Thử gõ lại đúng mật khẩu `viewer123` và bấm **Execute**:
+   - *Chỉ vào màn hình:* *"Dù người dùng lúc này có gõ đúng mật khẩu thật, hệ thống vẫn kiên quyết từ chối với HTTP `423 Locked`. Đồng thời, hệ thống tự động bỏ qua thuật toán băm Bcrypt tốn CPU khi tài khoản đang bị khóa, triệt tiêu nguy cơ tấn công từ chối dịch vụ CPU Exhaustion."*
 
 ---
 
