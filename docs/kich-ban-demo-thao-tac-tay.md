@@ -17,44 +17,47 @@
      ```
    - *Xác nhận:* Cả 4 container (`net_mgmt_api`, `router_r1`, `router_r2`, `router_r3`) đều hiển thị trạng thái `Up (healthy)`.
 2. **Mở sẵn tài liệu & công cụ:**
-   - Mở sẵn 1 tab trình duyệt Chrome: `http://localhost:8000/docs`.
-   - Giữ nguyên 1 cửa sổ PowerShell tại thư mục dự án để sẵn sàng chạy test tự động ở bước cuối.
-   - Khi cắm dây máy chiếu: Nhấn tổ hợp phím `Windows + P` $\rightarrow$ chọn **Duplicate** (nhân bản màn hình) để thao tác trên laptop trùng khớp hoàn toàn với màn hình chiếu.
+   - Mở sẵn 1 tab trình duyệt Chrome: `http://localhost:8000/docs` (Swagger UI).
+   - Giữ nguyên 1 cửa sổ PowerShell tại thư mục dự án để sẵn sàng chạy test tự động.
+   - Mở sẵn tab VS Code trỏ vào thư mục `deploy/k8s/` để phòng khi Hội đồng hỏi về Kubernetes.
+   - Khi cắm dây máy chiếu: Nhấn tổ hợp phím `Windows + P` $\rightarrow$ chọn **Duplicate** (nhân bản màn hình).
 
 ### Danh sách tài khoản ghi nhớ để gõ:
-- **Viewer:** `viewer` / `viewer123` *(Chỉ xem `show version`)*
-- **Admin:** `admin` / `admin123` *(Toàn quyền, cấu hình & kiểm toán)*
+| Tài khoản | Mật khẩu | Quyền hạn chính |
+|---|---|---|
+| **`viewer`** | `viewer123` | Chỉ xem thông tin cơ bản (`show version`, `show ip interface brief`) |
+| **`operator`** | `operator123` | Vận hành & định tuyến (`show ip route`) |
+| **`admin`** | `admin123` | Toàn quyền cấu hình (`show running-config`, quản lý TOTP, Audit) |
 
 ---
 
-## PHẦN TRÌNH DIỄN THAO TÁC TAY (TỪNG PHÚT)
+## PHẦN TRÌNH DIỄN THAO TÁC TAY (CHI TIẾT TỪNG BƯỚC)
 
 ---
 
 ### BƯỚC 1: KHỞI ĐỘNG & KIỂM TRA HỆ THỐNG HEALTH CHECK (1 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Kính thưa Thầy Cô và Hội đồng, sau đây em xin phép bắt đầu phần demo thực tế hệ thống API Quản Trị Thiết Bị Mạng An Toàn.*  
-  > *Hệ thống của em hiện đang vận hành trên cụm Docker với API Gateway cô lập và 3 router Cisco ảo R1, R2, R3. Đầu tiên, em xin kiểm tra trạng thái toàn vẹn của toàn bộ hệ thống thông qua endpoint `/health`."*
+  > *"Kính thưa Quý Thầy Cô trong Hội đồng, sau đây em xin phép bắt đầu phần demo thực tế hệ thống API Quản Trị Thiết Bị Mạng An Toàn.*  
+  > *Hệ thống hiện đang vận hành trên hạ tầng Docker với API Gateway cô lập và 3 router Cisco ảo R1, R2, R3. Đầu tiên, em xin kiểm tra trạng thái toàn vẹn của toàn bộ hệ thống thông qua endpoint `/health`."*
 
-- **Thao tác tay trên màn hình:**
-  1. Trên Swagger UI (`http://localhost:8000/docs`), tìm nhóm **Health Check**, click mở rộng `GET /health`.
-  2. Bấm nút **Try it out**.
-  3. Bấm nút **Execute** màu xanh dương.
+- **Thao tác tay trên Swagger UI:**
+  1. Tìm nhóm **General**, click mở rộng `GET /health`.
+  2. Bấm nút **Try it out** $\rightarrow$ bấm **Execute** màu xanh dương.
 
 - **Chỉ tay vào màn hình giải thích:**
-  - *"Hệ thống trả về HTTP `200 OK`. Trong nội dung JSON, trường `status: ok` và cả 3 thiết bị `r1`, `r2`, `r3` đều có trạng thái `healthy: true` với độ trễ phản hồi dưới 10ms. Điều này chứng minh API Gateway đã kết nối SSH sẵn sàng tới toàn bộ các router nội bộ."*
+  - *"Hệ thống phản hồi HTTP `200 OK`. Nội dung trả về `status: "ok"` chứng minh API Gateway đã sẵn sàng tiếp nhận yêu cầu."*
 
 ---
 
 ### BƯỚC 2: PHÂN QUYỀN THEO VAI TRÒ (JEA) — VIEWER VS ADMIN (3 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Điểm cốt lõi đầu tiên của đồ án là mô hình Just Enough Administration (JEA). Người dùng chỉ được cấp quyền tối thiểu đúng với vai trò của mình. Em sẽ chứng minh điều này bằng cách đăng nhập tài khoản `viewer` trước, sau đó là tài khoản `admin`."*
+  > *"Điểm cốt lõi đầu tiên của đồ án là mô hình Just Enough Administration (JEA) — phân quyền tối thiểu theo vai trò. Em sẽ chứng minh điều này bằng tài khoản `viewer` trước, sau đó là tài khoản `admin`."*
 
 #### 2.1. Thao tác với tài khoản `viewer`:
 1. **Đăng nhập lấy Token:**
-   - Tìm mục `POST /auth/login`, click mở rộng $\rightarrow$ bấm **Try it out**.
+   - Trong nhóm **Authentication**, mở `POST /auth/login` $\rightarrow$ bấm **Try it out**.
    - Điền thông tin vào Request body:
      ```json
      {
@@ -62,68 +65,69 @@
        "password": "viewer123"
      }
      ```
+   - Bấm **Execute** $\rightarrow$ Trả về HTTP `200 OK`.
+   - Dùng chuột bôi đen và **Copy chuỗi token** trong `"access_token": "..."` (không lấy dấu ngoặc kép).
+
+2. **Gắn Token vào Swagger UI:**
+   - Cuộn lên đầu trang Swagger UI, bấm vào nút màu xanh lá cây **Authorize** (hình ổ khóa).
+   - Dán token vừa copy vào ô **Value** $\rightarrow$ bấm **Authorize** $\rightarrow$ bấm **Close**.
+
+3. **Xem danh mục lệnh được phép (`GET /commands/allowed`):**
+   - Mở nhóm **Commands**, click `GET /commands/allowed` $\rightarrow$ **Try it out** $\rightarrow$ **Execute**.
+   - *Chỉ vào màn hình:* *"Hệ thống liệt kê chính xác các lệnh mà role VIEWER được phép chạy: `show ip interface brief`, `show version`."*
+
+4. **Thực thi lệnh trong quyền cho phép (`show version` trên R1):**
+   - Trong nhóm **Device Management**, mở `POST /devices/{device_id}/commands` $\rightarrow$ bấm **Try it out**.
+   - Điền tham số:
+     - **`device_id`**: `r1`
+     - **Request body**:
+       ```json
+       {
+         "command": "show version"
+       }
+       ```
    - Bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Hệ thống trả về HTTP `200 OK` kèm access token JWT ký bằng thuật toán HS256."*
-   - Dùng chuột bôi đen và Copy toàn bộ chuỗi trong `"access_token": "..."` (không copy dấu ngoặc kép).
+   - *Chỉ vào màn hình:* *"Hệ thống trả về HTTP `200 OK`. Router R1 phản hồi banner Cisco IOS Software bản quyền, uptime và thông tin phần cứng qua kết nối SSH nội bộ."*
 
-2. **Gắn Token vào phiên làm việc:**
-   - Cuộn lên đầu trang Swagger UI, bấm vào nút màu xanh lá cây **Authorize** (có hình ổ khóa).
-   - Dán token vừa copy vào ô **Value** $\rightarrow$ bấm nút **Authorize** $\rightarrow$ bấm **Close**.
-
-3. **Thực thi lệnh trong quyền cho phép (`show version`):**
-   - Cuộn xuống mục **Device Operations**, mở `POST /execute` $\rightarrow$ bấm **Try it out**.
-   - Điền Request body:
+5. **Thực thi lệnh vượt quyền bị chặn tức thì (`show running-config`):**
+   - Vẫn tại mục `POST /devices/{device_id}/commands`, giữ nguyên `device_id`: `r1`, sửa `command` thành:
      ```json
      {
-       "device": "r1",
-       "command": "show version"
-     }
-     ```
-   - Bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Tài khoản viewer có quyền xem thông tin cơ bản. Router R1 phản hồi mã HTTP `200 OK` hiển thị đầy đủ banner Cisco IOS Software bản quyền và cấu hình phần cứng."*
-
-4. **Thực thi lệnh vượt quyền bị chặn (`show running-config`):**
-   - Vẫn tại mục `POST /execute`, sửa `command` thành `show running-config`:
-     ```json
-     {
-       "device": "r1",
        "command": "show running-config"
      }
      ```
    - Bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Ngay lập tức, hệ thống từ chối yêu cầu và trả về mã lỗi HTTP `403 Forbidden` kèm thông báo: `Vai trò 'viewer' không được cấp quyền thực thi lệnh 'show running-config'`. Lệnh nhạy cảm này hoàn toàn không được gửi đến router."*
+   - *Chỉ vào màn hình:* *"Hệ thống chặn ngay lập tức với mã lỗi HTTP `403 Forbidden` kèm thông báo tiếng Việt: `Vai trò 'viewer' không được cấp quyền thực thi lệnh 'show running-config'`. Lệnh nhạy cảm này bị triệt tiêu từ Gateway, không hề chạm tới router."*
 
-#### 2.2. Thao tác nâng quyền với `admin`:
+#### 2.2. Nâng quyền với tài khoản `admin`:
 - **Lời thoại nói với Hội đồng:**
-  > *"Bây giờ, em sẽ đăng nhập bằng tài khoản Quản trị viên `admin` để thực hiện lại chính câu lệnh cấu hình này."*
+  > *"Bây giờ em sẽ đăng nhập tài khoản Quản trị viên `admin` để thực hiện lại chính câu lệnh cấu hình này."*
 - **Thao tác:**
-  1. Quay lại `POST /auth/login`, sửa `username` thành `admin`, `password` thành `admin123` $\rightarrow$ bấm **Execute**.
-  2. Copy chuỗi `access_token` mới của admin.
-  3. Bấm lại nút **Authorize** trên đầu trang $\rightarrow$ bấm **Logout** token cũ $\rightarrow$ dán token admin mới vào $\rightarrow$ bấm **Authorize** $\rightarrow$ **Close**.
-  4. Quay lại `POST /execute`, giữ nguyên lệnh `show running-config` trên `r1` $\rightarrow$ bấm **Execute**.
-  5. *Chỉ vào màn hình:* *"Lần này hệ thống trả về HTTP `200 OK`. Toàn bộ file cấu hình chạy của Router R1 bao gồm interfaces, hostname, routing được trích xuất an toàn."*
+  1. Quay lại `POST /auth/login`, đổi `username: "admin"`, `password: "admin123"` $\rightarrow$ bấm **Execute**.
+  2. Copy `access_token` mới của admin.
+  3. Bấm nút **Authorize** trên đầu trang $\rightarrow$ bấm **Logout** token cũ $\rightarrow$ dán token admin mới vào $\rightarrow$ bấm **Authorize** $\rightarrow$ **Close**.
+  4. Quay lại `POST /devices/{device_id}/commands`, giữ nguyên `device_id: "r1"` và lệnh `show running-config` $\rightarrow$ bấm **Execute**.
+  5. *Chỉ vào màn hình:* *"Lần này hệ thống trả về HTTP `200 OK`. Toàn bộ file cấu hình running-config của Router R1 bao gồm interfaces, password và routing được trích xuất an toàn."*
 
 ---
 
 ### BƯỚC 3: PHÒNG THỦ CHỐNG COMMAND INJECTION (2 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Khi quản trị mạng bằng phần mềm, lỗ hổng nguy hiểm nhất là Command Injection — kẻ xấu chèn ký tự điều khiển shell như dấu chấm phẩy hay dấu gạch đứng để nối lệnh phá hoại. Hệ thống của em áp dụng phương pháp Defense-in-Depth với danh sách Whitelist hằng số tuyệt đối, loại trừ hoàn toàn nguy cơ nối chuỗi."*
+  > *"Khi quản trị mạng tự động hóa, lỗ hổng nguy hiểm nhất là Command Injection — kẻ xấu chèn ký tự điều khiển shell như dấu chấm phẩy hay dấu pipe để phá hoại router. Hệ thống áp dụng bộ lọc Whitelist hằng số tuyệt đối, loại trừ 100% rủi ro nối chuỗi."*
 
 - **Thao tác tay trên màn hình:**
-  1. Tại mục `POST /execute`, thử gửi payload chèn lệnh phá hoại:
+  1. Tại mục `POST /devices/{device_id}/commands` (`device_id: "r1"`), thử gửi payload chèn lệnh phá hoại:
      ```json
      {
-       "device": "r1",
        "command": "show version; reload"
      }
      ```
   2. Bấm **Execute**.
-  3. *Chỉ vào màn hình:* *"Hệ thống chặn ngay từ tầng Pydantic Validation và trả về HTTP `422 Unprocessable Content`. Ký tự `; reload` bị từ chối trước khi kịp chạm tới tầng kết nối SSH."*
+  3. *Chỉ vào màn hình:* *"Hệ thống từ chối ngay tại tầng Validation với mã lỗi HTTP `422 Unprocessable Content`: `Lệnh chứa ký tự điều khiển nguy hiểm bị cấm: ';'`. Ký tự độc hại bị triệt tiêu trước khi vào Netmiko."*
   4. Thử thêm một payload chèn toán tử pipe:
      ```json
      {
-       "device": "r1",
        "command": "show version | include Cisco"
      }
      ```
@@ -135,39 +139,51 @@
 ### BƯỚC 4: GIA CỐ BẢO MẬT NÂNG CAO (PHASE 6) — TOTP 2FA & ACCOUNT LOCKOUT (3 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Để đạt điểm xuất sắc cho 2 mục bảo mật nâng cao của Phase 6, hệ thống triển khai: (1) Xác thực đa yếu tố TOTP 2FA theo chuẩn RFC 6238 và (2) Cơ chế khóa tài khoản tự động Account Lockout chống tấn công dò mật khẩu Brute-Force."*
+  > *"Để gia cố an ninh Gateway theo Phase 6, hệ thống triển khai: (1) Xác thực đa yếu tố TOTP 2FA theo chuẩn RFC 6238 và (2) Khóa tài khoản lũy tiến Account Lockout chống tấn công dò mật khẩu tự động."*
 
 #### 4.1. Demo Xác thực 2 bước TOTP 2FA (RFC 6238):
 1. **Khởi tạo Secret 2FA (`POST /auth/totp/setup`):**
    - Đảm bảo Swagger UI đang Authorize bằng tài khoản `admin`.
-   - Tìm mục `POST /auth/totp/setup` $\rightarrow$ bấm **Try it out** $\rightarrow$ bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Hệ thống sinh khóa bí mật Base32 ngẫu nhiên (160-bit entropy) và URI chuẩn `otpauth://` tương thích Google Authenticator / Microsoft Authenticator."*
+   - Tìm mục `POST /auth/totp/setup` trong nhóm **Authentication** $\rightarrow$ bấm **Try it out** $\rightarrow$ **Execute**.
+   - *Chỉ vào màn hình:* *"Hệ thống sinh khóa bí mật Base32 ngẫu nhiên (160-bit entropy) và chuỗi URI provisioning tương thích ứng dụng Google/Microsoft Authenticator."*
    - Copy chuỗi trong trường `"secret": "..."` (ví dụ: `JBSWY3DPEHPK3PXP`).
 
 2. **Kích hoạt an toàn (`POST /auth/totp/verify`):**
    - Mở mục `POST /auth/totp/verify` $\rightarrow$ bấm **Try it out**.
-   - Mở nhanh 1 cửa sổ PowerShell phụ gõ lệnh lấy mã 6 số tức thì từ secret:
+   - *Cách 1 (Dùng điện thoại):* Mở Google Authenticator $\rightarrow$ bấm dấu `+` $\rightarrow$ chọn *Nhập khóa thiết lập* $\rightarrow$ dán secret vào lấy mã 6 số.
+   - *Cách 2 (Thao tác nhanh trên laptop):* Mở PowerShell gõ 1 dòng:
      ```powershell
      python -c "import pyotp; print(pyotp.TOTP('DÁN_SECRET_VÀO_ĐÂY').now())"
      ```
-   - Nhập mã 6 số nhận được vào Request body `{"code": "123456"}` $\rightarrow$ bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Hệ thống phản hồi HTTP `200 OK`: `Kích hoạt xác thực 2 bước (TOTP 2FA) thành công.`. Cờ `is_totp_enabled` trong CSDL được bật sang 1."*
+   - Nhập mã 6 số nhận được vào ô `code`:
+     ```json
+     {
+       "code": "123456"
+     }
+     ```
+   - Bấm **Execute** $\rightarrow$ Hệ thống phản hồi HTTP `200 OK`: *"Kích hoạt xác thực 2 bước (TOTP 2FA) thành công."*. Cờ `is_totp_enabled` trong CSDL được bật sang `1`.
 
 3. **Thách thức đăng nhập bắt buộc có OTP:**
-   - Mở lại mục `POST /auth/login`, nhập `username: "admin"`, `password: "admin123"`, để trống trường `otp` $\rightarrow$ bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Ngay lập tức, hệ thống từ chối đăng nhập với HTTP `401 Unauthorized` vì tài khoản đã bật bảo vệ 2FA nhưng không có mã OTP."*
+   - Mở `POST /auth/login`, nhập `username: "admin"`, `password: "admin123"`, để trống trường `otp` $\rightarrow$ bấm **Execute**.
+   - *Chỉ vào màn hình:* *"Hệ thống từ chối đăng nhập với HTTP `401 Unauthorized` vì tài khoản đã bật bảo vệ 2FA nhưng thiếu mã OTP."*
    - Lấy mã OTP mới và điền vào ô `"otp": "..."` $\rightarrow$ bấm **Execute**.
-   - *Chỉ vào màn hình:* *"Khi có đủ cả 2 yếu tố (mật khẩu tĩnh + mã OTP thời gian thực), hệ thống mới cấp phát access token JWT thành công."*
+   - *Chỉ vào màn hình:* *"Khi có đủ cả 2 yếu tố (mật khẩu tĩnh + mã OTP thời gian thực), hệ thống mới cấp phát access token JWT."*
 
-4. **Tắt 2FA để trả về trạng thái ban đầu (`POST /auth/totp/disable`):**
-   - Mở mục `POST /auth/totp/disable` $\rightarrow$ nhập `{"password": "admin123"}` $\rightarrow$ bấm **Execute** $\rightarrow$ HTTP `200 OK` đã tắt 2FA an toàn.
+4. **Tắt 2FA để trả về trạng thái mặc định (`POST /auth/totp/disable`):**
+   - Mở mục `POST /auth/totp/disable` $\rightarrow$ nhập:
+     ```json
+     {
+       "password": "admin123"
+     }
+     ```
+   - Bấm **Execute** $\rightarrow$ HTTP `200 OK` xác nhận đã tắt 2FA an toàn.
 
 #### 4.2. Demo Khóa tài khoản chống Brute-Force (Account Lockout):
-1. **Thao tác cố tình nhập sai mật khẩu 5 lần:**
+1. **Cố tình nhập sai mật khẩu 5 lần:**
    - Mở lại mục `POST /auth/login`.
    - Điền: `username: "viewer"`, `password: "saimatkhaur"`.
    - Bấm **Execute** lần lượt:
-     - *Lần 1, 2, 3, 4:* Hệ thống trả về `401 Unauthorized` kèm thông báo `Tên đăng nhập hoặc mật khẩu không chính xác.`
+     - *Lần 1, 2, 3, 4:* Hệ thống trả về HTTP `401 Unauthorized`: `Tên đăng nhập hoặc mật khẩu không chính xác.`
      - *Lần 5:* Hệ thống kích hoạt cơ chế khóa và trả về mã lỗi đặc thù:
        ```json
        HTTP 423 Locked
@@ -177,18 +193,18 @@
        ```
 2. **Kiểm tra cơ chế phòng thủ DoS CPU:**
    - Thử gõ lại đúng mật khẩu `viewer123` và bấm **Execute**:
-   - *Chỉ vào màn hình:* *"Dù người dùng lúc này có gõ đúng mật khẩu thật, hệ thống vẫn kiên quyết từ chối với HTTP `423 Locked`. Đồng thời, hệ thống tự động bỏ qua thuật toán băm Bcrypt tốn CPU khi tài khoản đang bị khóa, triệt tiêu nguy cơ tấn công từ chối dịch vụ CPU Exhaustion."*
+   - *Chỉ vào màn hình:* *"Dù lúc này gõ đúng mật khẩu thật, hệ thống vẫn kiên quyết từ chối với HTTP `423 Locked`. Đồng thời, hệ thống tự động bỏ qua thuật toán băm Bcrypt tốn CPU khi tài khoản đang bị khóa, triệt tiêu nguy cơ tấn công từ chối dịch vụ CPU Exhaustion."*
 
 ---
 
 ### BƯỚC 5: KIỂM TOÁN BẤT BIẾN & XÁC THỰC CHUỖI BĂM SHA-256 (2 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Theo chuẩn bảo mật AAA, mọi thao tác của người dùng từ đăng nhập thất bại, tài khoản bị khóa, lệnh bị cấm đến lệnh thành công đều phải được kiểm toán. Đồ án xây dựng cơ chế Cryptographic Hash Chain kết hợp SQLite Trigger cấm sửa xóa, đảm bảo tính toàn vẹn bất biến của nhật ký."*
+  > *"Theo chuẩn bảo mật AAA, mọi thao tác của người dùng từ đăng nhập thất bại, tài khoản bị khóa, lệnh bị cấm đến lệnh thành công đều được ghi nhận bất biến. Đồ án xây dựng cơ chế Cryptographic Hash Chain kết hợp SQLite Trigger cấm sửa xóa."*
 
 - **Thao tác tay trên màn hình:**
   1. Đảm bảo Swagger UI đang Authorize bằng tài khoản `admin`.
-  2. Mở mục **Audit Logs**, click `GET /audit/logs` $\rightarrow$ bấm **Try it out** $\rightarrow$ bấm **Execute**.
+  2. Trong nhóm **Audit & Accounting**, mở `GET /audit/logs` $\rightarrow$ bấm **Try it out** $\rightarrow$ bấm **Execute**.
   3. *Chỉ vào màn hình giải thích:*
      - *"Đây là nhật ký kiểm toán. Thầy Cô có thể thấy rõ các bản ghi mà em vừa thao tác: sự kiện `LOGIN_FAIL`, `ACCOUNT_LOCKED` của user viewer, sự kiện `DENIED` khi viewer cố chạy lệnh cấu hình, và sự kiện `ALLOWED` của admin."*
      - *"Mỗi dòng đều chứa trường `prev_hash` và `record_hash` được tính toán bằng hàm băm mật mã SHA-256, liên kết chặt chẽ bản ghi hiện tại với bản ghi trước đó như một cuốn sổ cái blockchain."*
@@ -197,13 +213,26 @@
 
 ---
 
-### BƯỚC 6: CHẠY KIỂM THỬ TỰ ĐỘNG CHỐT BẢO VỆ (1 Phút)
+### BƯỚC 6: KIẾN TRÚC CLOUD-NATIVE KUBERNETES — PHASE 7 (1 Phút)
 
 - **Lời thoại nói với Hội đồng:**
-  > *"Để chứng minh toàn bộ các tiêu chí kỹ thuật đều vận hành tự động và ổn định, em xin phép chạy kịch bản kiểm thử tích hợp tự động hóa qua PowerShell."*
+  > *"Để nâng cấp hệ thống lên quy mô Cloud-Native theo Phase 7, toàn bộ giải pháp đã được đóng gói thành các manifest Kubernetes chuẩn doanh nghiệp."*
+
+- **Thao tác mở nhanh trên VS Code / Màn hình:**
+  1. Mở thư mục `deploy/k8s/` và chỉ vào 3 điểm cốt lõi:
+     - **`03-pvc.yaml` & `05-api.yaml`**: Cấu hình Stateful Safety cho SQLite WAL (`replicas: 1`, `strategy: Recreate`) kèm PersistentVolumeClaim, triệt tiêu xung đột file lock.
+     - **`05-api.yaml` (InitContainer)**: Tự động khởi tạo bảng, trigger và seed tài khoản trước khi Pod API nhận request.
+     - **`06-networkpolicy.yaml`**: Bảo mật Zero-Trust — chặn toàn bộ truy cập SSH từ ngoài namespace, chỉ Pod API Gateway mới được phép kết nối TCP 22 tới các router R1, R2, R3.
+
+---
+
+### BƯỚC 7: CHẠY KIỂM THỬ TỰ ĐỘNG CHỐT KẾT QUẢ (1 Phút)
+
+- **Lời thoại nói với Hội đồng:**
+  > *"Để chứng minh toàn bộ 14 tiêu chí kỹ thuật đều vận hành tự động và ổn định, em xin phép chạy kịch bản kiểm thử tích hợp tự động hóa qua PowerShell."*
 
 - **Thao tác tay trên màn hình:**
-  1. Chuyển sang cửa sổ PowerShell đã mở sẵn.
+  1. Chuyển sang cửa sổ PowerShell đã mở sẵn tại thư mục dự án.
   2. Gõ lệnh:
      ```powershell
      powershell -ExecutionPolicy Bypass -File scripts/demo.ps1
@@ -228,9 +257,8 @@
 
 ---
 
-### BƯỚC 7: LỜI KẾT & KÍNH MỜI HỘI ĐỒNG ĐẶT CÂU HỎI
+### BƯỚC 8: LỜI KẾT & MỜI HỘI ĐỒNG ĐẶT CÂU HỎI
 
 - **Lời kết tự tin:**
-  > *"Kính thưa Quý Thầy Cô trong Hội đồng, phần trình diễn vừa rồi đã chứng minh hệ thống hoàn thành 100% các mục tiêu đồ án đề ra từ kiến trúc mạng cô lập, phân quyền JEA 2 lớp, chống Command Injection, kiểm toán chuỗi băm bất biến và các tính năng gia cố bảo mật nâng cao TOTP 2FA, Account Lockout.*  
-  > *Em xin trân trọng cảm ơn Thầy Cô đã chú ý lắng nghe và em rất mong nhận được những câu hỏi, góp ý từ Hội đồng để hoàn thiện đồ án tốt hơn nữa. Em xin cảm ơn!"*
-
+  > *"Kính thưa Quý Thầy Cô trong Hội đồng, phần trình diễn vừa rồi đã chứng minh hệ thống hoàn thành 100% các mục tiêu đồ án đề ra từ kiến trúc mạng cô lập, phân quyền JEA 2 lớp, chống Command Injection, kiểm toán chuỗi băm bất biến và các tính năng gia cố bảo mật nâng cao TOTP 2FA, Account Lockout trên cả Docker lẫn Kubernetes.*  
+  > *Em xin trân trọng cảm ơn Thầy Cô đã chú ý lắng nghe và em rất mong nhận được những câu hỏi, góp ý từ Hội đồng. Em xin cảm ơn!"*
