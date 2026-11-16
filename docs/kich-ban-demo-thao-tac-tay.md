@@ -195,6 +195,16 @@
    - Thử gõ lại đúng mật khẩu `viewer123` và bấm **Execute**:
    - *Chỉ vào màn hình:* *"Dù lúc này gõ đúng mật khẩu thật, hệ thống vẫn kiên quyết từ chối với HTTP `423 Locked`. Đồng thời, hệ thống tự động bỏ qua thuật toán băm Bcrypt tốn CPU khi tài khoản đang bị khóa, triệt tiêu nguy cơ tấn công từ chối dịch vụ CPU Exhaustion."*
 
+3. **Giải thích tác dụng phụ — Defense-in-Depth thực chiến (nếu Hội đồng hỏi):**
+   - *Lời thoại chủ động hoặc khi được hỏi:*
+     > *"Thưa Thầy/Cô, hệ thống vừa demo ở bước này đã phát huy đúng tác dụng thiết kế: không chỉ khóa tài khoản `viewer` trong cơ sở dữ liệu, mà còn ghi nhận địa chỉ IP của máy demo vào bộ nhớ RAM như một mối đe dọa. Đây là cơ chế **Defense-in-Depth 2 tầng**: Tầng 1 khóa cấp tài khoản (SQLite), Tầng 2 khóa cấp địa chỉ IP (In-Memory). Vì vậy, trước khi chạy kiểm thử tự động Bước 7, em cần reset trạng thái bảo mật về điểm ban đầu — giống như một môi trường kiểm thử sạch. Đây là thao tác chuẩn trong quy trình kiểm thử bảo mật chuyên nghiệp."*
+
+4. **Reset trạng thái bảo mật chuẩn bị cho Bước 7** *(Thực hiện trên cửa sổ PowerShell)*:
+   ```powershell
+   docker-compose exec -T api python -c "from src.api.rate_limiter import limiter; limiter.reset(); from src.api.auth import reset_failed_logins; reset_failed_logins('viewer')"
+   ```
+   - *Chỉ vào màn hình:* *"Lệnh này đồng thời xóa IP lockout khỏi RAM và mở khóa tài khoản `viewer` trong CSDL. Hệ thống trở về trạng thái sạch, sẵn sàng cho bài kiểm thử tự động toàn diện."*
+
 ---
 
 ### BƯỚC 5: KIỂM TOÁN BẤT BIẾN & XÁC THỰC CHUỖI BĂM SHA-256 (2 Phút)

@@ -72,7 +72,9 @@ def seed_users():
             VALUES (?, ?, ?, 0, 1, ?)
             ON CONFLICT(username) DO UPDATE SET
                 password_hash = excluded.password_hash,
-                role = excluded.role;
+                role = excluded.role,
+                failed_logins = 0,
+                locked_until = NULL;
         """, (u["username"], pw_hash, u["role"], now_iso))
 
     conn.commit()
