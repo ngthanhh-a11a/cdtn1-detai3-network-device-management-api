@@ -11,16 +11,26 @@ docker compose up -d
 docker compose ps   # Xác nhận 4 container đều "Up (healthy)"
 ```
 
-Mở sẵn: **Tab Chrome** `http://localhost:8000/docs` · **Cửa sổ PowerShell** tại thư mục dự án · **VS Code** trỏ vào `deploy/k8s/`
+**Mở sẵn 2 tab trình duyệt Chrome tại cùng địa chỉ:**
+- **Tab 1 — Viewer:** `http://localhost:8000/docs` → Authorize bằng `viewer / viewer123`
+- **Tab 2 — Admin:** `http://localhost:8000/docs` → Authorize bằng `admin / admin123`
+
+> Mỗi tab giữ token riêng biệt — không ảnh hưởng nhau. Chuyển tài khoản chỉ cần **Alt+Tab**.
+
+Mở thêm: **Cửa sổ PowerShell** tại thư mục dự án · **VS Code** trỏ vào `deploy/k8s/`
 
 Khi cắm máy chiếu: `Windows + P` → **Duplicate**
 
 ### Tài khoản demo:
-| Tài khoản | Mật khẩu | Quyền |
-|---|---|---|
-| `viewer` | `viewer123` | Chỉ xem: `show version`, `show ip interface brief` |
-| `operator` | `operator123` | Vận hành: `show ip route` |
-| `admin` | `admin123` | Toàn quyền: `show running-config`, Audit, TOTP |
+| Tab | Tài khoản | Mật khẩu | Quyền |
+|---|---|---|---|
+| **Tab 1** | `viewer` | `viewer123` | Chỉ xem: `show version`, `show ip interface brief` |
+| **Tab 2** | `admin` | `admin123` | Toàn quyền: `show running-config`, Audit, TOTP |
+| *(script)* | `operator` | `operator123` | Vận hành: `show ip route` *(tự động trong demo.ps1)* |
+
+**Cách Authorize cho mỗi tab:**
+1. `POST /auth/login` → điền username/password → **Execute** → copy `access_token`
+2. Bấm nút **Authorize** (hình ổ khóa) → dán token → **Authorize** → **Close**
 
 ---
 
@@ -28,7 +38,7 @@ Khi cắm máy chiếu: `Windows + P` → **Duplicate**
 
 > *"Em bắt đầu bằng kiểm tra trạng thái hệ thống qua endpoint `/health`."*
 
-**Thao tác:** `GET /health` → **Try it out** → **Execute**
+**Thao tác** *(bất kỳ tab nào)*: `GET /health` → **Try it out** → **Execute**
 
 > *"HTTP 200 OK — `status: ok`. API Gateway và 3 router ảo R1, R2, R3 đã sẵn sàng."*
 
@@ -38,22 +48,19 @@ Khi cắm máy chiếu: `Windows + P` → **Duplicate**
 
 > *"Em sẽ chứng minh mô hình Just Enough Administration: mỗi vai trò chỉ được làm đúng việc của mình."*
 
-### 2.1. Tài khoản `viewer`
-
-**Đăng nhập:**
-- `POST /auth/login` → **Try it out** → điền body → **Execute**
-```json
-{ "username": "viewer", "password": "viewer123" }
-```
-- Copy `access_token` → bấm **Authorize** → dán vào → **Authorize** → **Close**
+### 2.1. Tài khoản `viewer` — **[Tab 1]**
 
 **Xem lệnh được phép:**
-- `GET /commands/allowed` → **Execute**
+- `GET /commands/allowed` → **Try it out** → **Execute**
 
 > *"Viewer chỉ được phép 2 lệnh: `show version` và `show ip interface brief`."*
 
 **Chạy lệnh hợp lệ:**
-- `POST /devices/{device_id}/commands` — `device_id: r1` — body: `{ "command": "show version" }` → **Execute**
+- `POST /devices/{device_id}/commands` — `device_id: r1`
+```json
+{ "command": "show version" }
+```
+→ **Execute**
 
 > *"HTTP 200 — Router R1 trả về banner Cisco IOS qua SSH nội bộ."*
 
@@ -64,26 +71,27 @@ Khi cắm máy chiếu: `Windows + P` → **Duplicate**
 
 ---
 
-### 2.2. Tài khoản `admin`
+### 2.2. Tài khoản `admin` — **[Tab 2]** *(Alt+Tab chuyển sang)*
 
-> *"Giờ em đăng nhập admin để thực hiện lại đúng lệnh đó."*
+> *"Giờ em dùng tab admin để thực hiện lại đúng lệnh đó."*
 
-**Thao tác:**
-1. `POST /auth/login` → `{ "username": "admin", "password": "admin123" }` → **Execute** → copy token
-2. **Authorize** → **Logout** → dán token admin → **Authorize** → **Close**
-3. `POST /devices/r1/commands` — `show running-config` → **Execute**
+- `POST /devices/{device_id}/commands` — `device_id: r1`
+```json
+{ "command": "show running-config" }
+```
+→ **Execute**
 
-> *"HTTP 200 — Toàn bộ cấu hình router được trích xuất. Cùng một lệnh, kết quả hoàn toàn khác nhau vì đúng vai trò."*
+> *"HTTP 200 — Toàn bộ cấu hình router được trích xuất. Cùng một lệnh, kết quả khác nhau vì đúng vai trò."*
 
 ---
 
 ## BƯỚC 3: CHỐNG COMMAND INJECTION (2 phút)
 
+**[Tab 2 — Admin]**
+
 > *"Lỗ hổng nguy hiểm nhất khi quản trị mạng tự động là Command Injection. Hệ thống dùng Whitelist hằng số để chặn hoàn toàn."*
 
-**Thao tác:** `POST /devices/r1/commands`
-
-Payload 1:
+Payload 1 — `POST /devices/r1/commands`:
 ```json
 { "command": "show version; reload" }
 ```
@@ -101,40 +109,42 @@ Payload 2:
 
 > *"Phase 6 bổ sung 2 lớp bảo vệ: xác thực 2 yếu tố TOTP và khóa tài khoản chống dò mật khẩu."*
 
-### 4.1. TOTP 2FA (RFC 6238)
+### 4.1. TOTP 2FA — **[Tab 2 — Admin]**
 
-> *"Token admin đang dùng. Em bật 2FA lên để demo."*
+> *"Em bật 2FA cho tài khoản admin để demo."*
 
 1. `POST /auth/totp/setup` → **Execute** → copy `secret`
 2. Lấy mã OTP *(chọn 1 cách)*:
    - **Điện thoại:** Google Authenticator → `+` → Nhập khóa → dán secret → lấy mã 6 số
-   - **PowerShell nhanh:**
+   - **PowerShell:**
      ```powershell
      .\.venv\Scripts\python -c "import pyotp; print(pyotp.TOTP('DÁN_SECRET').now())"
      ```
 3. `POST /auth/totp/verify` → `{ "code": "123456" }` → **Execute**
 
-> *"Kích hoạt 2FA thành công. Giờ thử đăng nhập thiếu OTP."*
+> *"Kích hoạt 2FA thành công."*
 
 4. `POST /auth/login` → `{ "username": "admin", "password": "admin123" }` *(bỏ trống otp)* → **Execute**
 
-> *"HTTP 401 — Hệ thống yêu cầu mã OTP. Mật khẩu đúng nhưng vẫn chưa đủ."*
+> *"HTTP 401 — Mật khẩu đúng nhưng thiếu OTP, hệ thống vẫn từ chối."*
 
-5. Thêm mã OTP vào body → **Execute**
+5. Thêm mã OTP mới → **Execute**
 
-> *"HTTP 200 — Chỉ khi có đủ 2 yếu tố mới được cấp JWT token."*
+> *"HTTP 200 — Chỉ khi có đủ 2 yếu tố mới được cấp JWT."*
 
-6. `POST /auth/totp/disable` → `{ "password": "admin123" }` → **Execute** *(tắt 2FA, trả về trạng thái ban đầu)*
+6. `POST /auth/totp/disable` → `{ "password": "admin123" }` → **Execute**
+
+> *"Tắt 2FA, trả về trạng thái mặc định."*
 
 ---
 
-### 4.2. Account Lockout — Chống Brute-Force
+### 4.2. Account Lockout — **[Tab 1 — Viewer]** *(Alt+Tab chuyển sang)*
 
-> *"Tiếp theo em demo cơ chế khóa tài khoản sau 5 lần sai liên tiếp."*
+> *"Em demo cơ chế khóa tài khoản sau 5 lần sai liên tiếp."*
 
 `POST /auth/login` → `{ "username": "viewer", "password": "saimatkhaur" }` → bấm **Execute 5 lần**:
 - Lần 1→4: HTTP `401` — sai mật khẩu
-- Lần 5: HTTP `423 Locked` — tài khoản bị khóa 15 phút
+- Lần 5: HTTP `423 Locked`
 
 Thử lại đúng mật khẩu `viewer123` → **Execute**:
 
@@ -147,14 +157,15 @@ Thử lại đúng mật khẩu `viewer123` → **Execute**:
 docker-compose restart api
 docker-compose exec -T api python scripts/seed_users.py
 ```
+> *"Lệnh 1 restart container xóa IP lockout khỏi RAM. Lệnh 2 mở khóa tài khoản trong SQLite. Hệ thống sạch, sẵn sàng kiểm thử."*
 
 ---
 
 ## BƯỚC 5: KIỂM TOÁN & XÁC THỰC CHUỖI BĂM SHA-256 (2 phút)
 
-> *"Mọi thao tác đều được ghi nhật ký bất biến theo chuẩn AAA, kết hợp SHA-256 Hash Chain và SQLite Trigger cấm sửa xóa."*
+**[Tab 2 — Admin]** *(Alt+Tab chuyển sang)*
 
-**Đảm bảo đang Authorize bằng token `admin`.**
+> *"Mọi thao tác đều được ghi nhật ký bất biến theo chuẩn AAA, kết hợp SHA-256 Hash Chain và SQLite Trigger cấm sửa xóa."*
 
 1. `GET /audit/logs` → **Execute**
 
@@ -181,11 +192,10 @@ Mở thư mục `deploy/k8s/` trong VS Code, chỉ 3 điểm:
 
 > *"Em chạy script kiểm thử tích hợp để chốt kết quả toàn bộ 14 tiêu chí."*
 
+*(Chuyển sang cửa sổ PowerShell)*
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/demo.ps1
 ```
-
-Màn hình in xanh lần lượt T1 → T12:
 
 ```
 ==================================================================
