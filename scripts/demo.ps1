@@ -1,12 +1,87 @@
 # ==============================================================================
-# Script Demo Giua Ky: Kiem thu tu dong T1 - T12 qua REST API
+# Script Kiem Thu Tu Dong T1 - T12 qua REST API (14 bai kiem tra)
 # ==============================================================================
 param(
-    [string]$BaseUrl = "http://localhost:8000"
+    [string]$BaseUrl = "http://localhost:8000",
+    [ValidateSet("auto", "docker", "k8s", "none")]
+    [string]$Mode = "auto"
 )
 
 $TotalPassed = 0
 $TotalFailed = 0
+
+function Get-HttpStatusCode {
+    param($ErrorRecord)
+    if ($null -ne $ErrorRecord -and $null -ne $ErrorRecord.Exception.Response) {
+        return [int]$ErrorRecord.Exception.Response.StatusCode.value__
+    }
+    return $null
+}
+
+function Wait-ApiReady {
+    param(
+        [string]$Url,
+        [int]$TimeoutSeconds = 45
+    )
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $res = Invoke-RestMethod -Uri "$Url/health" -Method Get -TimeoutSec 2 -ErrorAction Stop
+            if ($res.status -eq "ok") { return $true }
+        } catch {
+            Start-Sleep -Seconds 2
+        }
+    }
+    return $false
+}
+
+function Reset-ApiLockoutState {
+    param(
+        [string]$TargetMode,
+        [string]$Url
+    )
+    $resolved = $TargetMode
+    if ($resolved -eq "auto") {
+        if ($Url -match ":30080") {
+            $resolved = "k8s"
+        } else {
+            $cid = & docker compose ps --status running -q api 2>$null
+            if ($LASTEXITCODE -eq 0 -and $cid) {
+                $resolved = "docker"
+            } else {
+                & kubectl get deployment netsec-api -n netsec 1>$null 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                    $resolved = "k8s"
+                } else {
+                    $resolved = "none"
+                }
+            }
+        }
+    }
+
+    if ($resolved -eq "docker") {
+        & docker compose restart api 1>$null 2>$null
+        if ($LASTEXITCODE -eq 0 -and (Wait-ApiReady -Url $Url -TimeoutSeconds 45)) {
+            Write-Host "       [RESET] Da restart container api (xoa IP lockout RAM & mo khoa DB)." -ForegroundColor DarkGray
+        } else {
+            Write-Host "       [WARN] Khong the xac nhan restart container api. Neu chay lai bi 423, chay: docker compose restart api" -ForegroundColor Yellow
+        }
+    } elseif ($resolved -eq "k8s") {
+        & kubectl rollout restart deployment/netsec-api -n netsec 1>$null 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            & kubectl rollout status deployment/netsec-api -n netsec --timeout=90s 1>$null 2>$null
+            if (Wait-ApiReady -Url $Url -TimeoutSeconds 30) {
+                Write-Host "       [RESET] Da rollout restart deployment/netsec-api (xoa IP lockout RAM & mo khoa DB)." -ForegroundColor DarkGray
+            } else {
+                Write-Host "       [WARN] Pod da restart. Neu dang dung port-forward cong 8000, hay chay lai lenh kubectl port-forward." -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "       [WARN] Khong the rollout restart deployment/netsec-api trong namespace netsec." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "       [WARN] Bo qua buoc reset tu dong (Mode=$resolved). Can restart dich vu API truoc khi chay lai script." -ForegroundColor Yellow
+    }
+}
 
 function Report-Step {
     param(
@@ -26,7 +101,8 @@ function Report-Step {
 }
 
 Write-Host "==================================================================" -ForegroundColor Cyan
-Write-Host "  DEMO GIUA KY - DE TAI 3: API QUAN TRI THIET BI MANG AN TOAN" -ForegroundColor Cyan
+Write-Host "  KIEM THU TU DONG - DE TAI 3: API QUAN TRI THIET BI MANG AN TOAN" -ForegroundColor Cyan
+Write-Host "  Target: $BaseUrl | Mode: $Mode" -ForegroundColor Cyan
 Write-Host "==================================================================" -ForegroundColor Cyan
 
 # ------------------------------------------------------------------------------
@@ -34,7 +110,7 @@ Write-Host "==================================================================" 
 # ------------------------------------------------------------------------------
 try {
     $res = Invoke-RestMethod -Uri "$BaseUrl/health" -Method Get
-    Report-Step -Title "T1: Health Check (GET /health)" -IsPassed ($res.status -eq "ok") -Detail "Status: $($res.status)"
+    Report-Step -Title "T1: Health Check (GET /health)" -IsPassed ($res.status -eq "ok") -Detail "Status: $($res.status), Version: $($res.version)"
 } catch {
     Report-Step -Title "T1: Health Check" -IsPassed $false -Detail $_.Exception.Message
 }
@@ -77,8 +153,8 @@ try {
     Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $body -ContentType "application/json"
     Report-Step -Title "T2.3: Login sai mat khau" -IsPassed $false -Detail "API khong chan mat khau sai"
 } catch {
-    $code = $_.Exception.Response.StatusCode.value__
-    Report-Step -Title "T2.3: Login sai mat khau bi tu choi" -IsPassed ($code -eq 401) -Detail "Tra ve dung HTTP 401 Unauthorized"
+    $code = Get-HttpStatusCode $_
+    Report-Step -Title "T2.3: Login sai mat khau bi tu choi" -IsPassed ($code -eq 401) -Detail "Tra ve dung HTTP 401 Unauthorized (actual: $code)"
 }
 
 # ------------------------------------------------------------------------------
@@ -103,8 +179,8 @@ try {
     Invoke-RestMethod -Uri "$BaseUrl/devices/r1/commands" -Method Post -Headers $headers -Body $body -ContentType "application/json"
     Report-Step -Title "T4: Viewer chay 'show running-config'" -IsPassed $false -Detail "Lenh vuot quyen khong bi chan"
 } catch {
-    $code = $_.Exception.Response.StatusCode.value__
-    Report-Step -Title "T4: Viewer chay 'show running-config' bi chan" -IsPassed ($code -eq 403) -Detail "Tra ve dung HTTP 403 Forbidden"
+    $code = Get-HttpStatusCode $_
+    Report-Step -Title "T4: Viewer chay 'show running-config' bi chan" -IsPassed ($code -eq 403) -Detail "Tra ve dung HTTP 403 Forbidden (actual: $code)"
 }
 
 # ------------------------------------------------------------------------------
@@ -124,13 +200,13 @@ foreach ($p in $injectionPayloads) {
         $body = @{ command = $p } | ConvertTo-Json
         Invoke-RestMethod -Uri "$BaseUrl/devices/r1/commands" -Method Post -Headers $headers -Body $body -ContentType "application/json"
     } catch {
-        if ($_.Exception.Response.StatusCode.value__ -eq 422) {
+        if ((Get-HttpStatusCode $_) -eq 422) {
             $injectionBlockedCount++
         }
     }
 }
 $allInjectionsBlocked = ($injectionBlockedCount -eq $injectionPayloads.Count)
-Report-Step -Title "T5: Chong Command Injection (5 payloads)" -IsPassed $allInjectionsBlocked -Detail "Chan 100% payload nguy hiem bang HTTP 422"
+Report-Step -Title "T5: Chong Command Injection (5 payloads)" -IsPassed $allInjectionsBlocked -Detail "Chan $injectionBlockedCount/$($injectionPayloads.Count) payload nguy hiem bang HTTP 422"
 
 # ------------------------------------------------------------------------------
 # T6: Operator chay 'show ip route' tren R2
@@ -187,15 +263,15 @@ try {
 }
 
 # ------------------------------------------------------------------------------
-# T10: Token sai chu ky hoac het han bi tu choi 401
+# T10: Token sai chu ky bi tu choi 401
 # ------------------------------------------------------------------------------
 try {
     $badHeaders = @{ Authorization = "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.invalid.signature" }
     Invoke-RestMethod -Uri "$BaseUrl/me" -Method Get -Headers $badHeaders
     Report-Step -Title "T10: Token sai chu ky" -IsPassed $false -Detail "Token gia mao khong bi chan"
 } catch {
-    $code = $_.Exception.Response.StatusCode.value__
-    Report-Step -Title "T10: Token gia mao bi tu choi" -IsPassed ($code -eq 401) -Detail "Tra ve dung HTTP 401 Unauthorized"
+    $code = Get-HttpStatusCode $_
+    Report-Step -Title "T10: Token gia mao bi tu choi" -IsPassed ($code -eq 401) -Detail "Tra ve dung HTTP 401 Unauthorized (actual: $code)"
 }
 
 # ------------------------------------------------------------------------------
@@ -209,8 +285,7 @@ try {
 
     # 11.2 Sinh ma OTP qua python venv
     $pyExec = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
-    $otpCode = & $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())"
-    $otpCode = $otpCode.Trim()
+    $otpCode = (& $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())").Trim()
 
     # 11.3 Kich hoat 2FA voi ma OTP
     $verifyBody = @{ code = $otpCode } | ConvertTo-Json
@@ -222,21 +297,31 @@ try {
         $bodyNoOtp = @{ username = "viewer"; password = "viewer123" } | ConvertTo-Json
         Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyNoOtp -ContentType "application/json"
     } catch {
-        if ($_.Exception.Response.StatusCode.value__ -eq 401) { $loginNoOtpBlocked = $true }
+        if ((Get-HttpStatusCode $_) -eq 401) { $loginNoOtpBlocked = $true }
     }
 
-    # 11.5 Login kem OTP hop le -> thanh cong HTTP 200
-    $freshOtp = & $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())"
-    $bodyWithOtp = @{ username = "viewer"; password = "viewer123"; otp = $freshOtp.Trim() } | ConvertTo-Json
+    # 11.5 Login voi OTP sai -> bi chan HTTP 401
+    $freshOtp = (& $pyExec -c "import pyotp; print(pyotp.TOTP('$totpSecret').now())").Trim()
+    $wrongOtp = if ($freshOtp -eq "000000") { "999999" } else { "000000" }
+    $loginWrongOtpBlocked = $false
+    try {
+        $bodyWrongOtp = @{ username = "viewer"; password = "viewer123"; otp = $wrongOtp } | ConvertTo-Json
+        Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyWrongOtp -ContentType "application/json"
+    } catch {
+        if ((Get-HttpStatusCode $_) -eq 401) { $loginWrongOtpBlocked = $true }
+    }
+
+    # 11.6 Login kem OTP hop le -> thanh cong HTTP 200 (dong thoi reset bo dem loi)
+    $bodyWithOtp = @{ username = "viewer"; password = "viewer123"; otp = $freshOtp } | ConvertTo-Json
     $loginOtpRes = Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $bodyWithOtp -ContentType "application/json"
     $loginOtpOk = ($null -ne $loginOtpRes.access_token)
 
-    # 11.6 Tat 2FA de hoan tra trang thai ban dau
+    # 11.7 Tat 2FA de hoan tra trang thai ban dau
     $disableBody = @{ password = "viewer123" } | ConvertTo-Json
     Invoke-RestMethod -Uri "$BaseUrl/auth/totp/disable" -Method Post -Headers $headers -Body $disableBody -ContentType "application/json" | Out-Null
 
-    $t11Passed = ($verifyRes.status -eq "ok") -and $loginNoOtpBlocked -and $loginOtpOk
-    Report-Step -Title "T11: TOTP 2FA (Setup, Verify, Login yeu cau OTP, Disable)" -IsPassed $t11Passed -Detail "Chan login thieu OTP (401), chap nhan login dung OTP (200)"
+    $t11Passed = ($verifyRes.status -eq "ok") -and $loginNoOtpBlocked -and $loginWrongOtpBlocked -and $loginOtpOk
+    Report-Step -Title "T11: TOTP 2FA (Setup, Verify, thieu/sai/dung OTP, Disable)" -IsPassed $t11Passed -Detail "Chan thieu/sai OTP (401), chap nhan dung OTP (200)"
 } catch {
     Report-Step -Title "T11: TOTP 2FA" -IsPassed $false -Detail $_.Exception.Message
 }
@@ -251,18 +336,14 @@ try {
             $failBody = @{ username = "operator"; password = "wrong_password_test" } | ConvertTo-Json
             Invoke-RestMethod -Uri "$BaseUrl/auth/login" -Method Post -Body $failBody -ContentType "application/json"
         } catch {
-            $status = $_.Exception.Response.StatusCode.value__
-            if ($status -eq 423) {
+            if ((Get-HttpStatusCode $_) -eq 423) {
                 $lockTriggered = $true
             }
         }
     }
 
-    # Reset lai trang thai khoa trong DB
-    $pyExec = if (Test-Path ".\.venv\Scripts\python.exe") { ".\.venv\Scripts\python.exe" } else { "python" }
-    & docker compose exec -T api python -c "from src.api.auth import reset_failed_logins; reset_failed_logins('operator')" 2>$null
-
     Report-Step -Title "T12: Khoa tai khoan khi sai >= 5 lan (HTTP 423 Locked)" -IsPassed $lockTriggered -Detail "Kich hoat thanh cong HTTP 423 Locked"
+    Reset-ApiLockoutState -TargetMode $Mode -Url $BaseUrl
 } catch {
     Report-Step -Title "T12: Khoa tai khoan" -IsPassed $false -Detail $_.Exception.Message
 }

@@ -40,7 +40,7 @@ Khi cắm máy chiếu: `Windows + P` → **Duplicate**
 
 **Thao tác** *(bất kỳ tab nào)*: `GET /health` → **Try it out** → **Execute**
 
-> *"HTTP 200 OK — `status: ok`. API Gateway và 3 router ảo R1, R2, R3 đã sẵn sàng."*
+> *"HTTP 200 OK — `status: ok`, `version: 1.0.0`. API Gateway đã sẵn sàng (3 router ảo R1, R2, R3 được kiểm tra qua `docker compose ps`)."*
 
 ---
 
@@ -126,7 +126,7 @@ Payload 2:
 
 4. `POST /auth/login` → `{ "username": "admin", "password": "admin123" }` *(bỏ trống otp)* → **Execute**
 
-> *"HTTP 401 — Mật khẩu đúng nhưng thiếu OTP, hệ thống vẫn từ chối."*
+> *"HTTP 401 — Mật khẩu đúng nhưng thiếu OTP, hệ thống vẫn từ chối bằng thông báo chung để không làm lộ tài khoản có bật 2FA hay không."*
 
 5. Thêm mã OTP mới → **Execute**
 
@@ -154,8 +154,8 @@ Thử lại đúng mật khẩu `viewer123` → **Execute**:
 
 **Reset trạng thái trước Bước 7** *(PowerShell)*:
 ```powershell
-docker-compose restart api
-docker-compose exec -T api python scripts/seed_users.py
+docker compose restart api
+docker compose exec -T api python scripts/seed_users.py
 ```
 > *"Lệnh 1 restart container xóa IP lockout khỏi RAM. Lệnh 2 mở khóa tài khoản trong SQLite. Hệ thống sạch, sẵn sàng kiểm thử."*
 
@@ -169,7 +169,7 @@ docker-compose exec -T api python scripts/seed_users.py
 
 1. `GET /audit/logs` → **Execute**
 
-> *"Thấy rõ toàn bộ dấu vết: LOGIN_FAIL, ACCOUNT_LOCKED của viewer, DENIED khi vượt quyền, ALLOWED khi admin thực thi. Mỗi dòng có `prev_hash` và `record_hash` SHA-256 liên kết nhau như blockchain."*
+> *"Thấy rõ toàn bộ dấu vết: LOGIN_FAIL, ACCOUNT_LOCKED của viewer, DENIED khi vượt quyền, ALLOWED khi admin thực thi. Mỗi dòng có `prev_hash` và `hash` SHA-256 liên kết nhau như blockchain."*
 
 2. `POST /audit/verify` → **Execute**
 

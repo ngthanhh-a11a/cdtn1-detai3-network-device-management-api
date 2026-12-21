@@ -1,3 +1,7 @@
+.env
+*.pem
+*.key
+src/fake_ios/ssh_host_rsa_key*
 .git
 .venv
 venv

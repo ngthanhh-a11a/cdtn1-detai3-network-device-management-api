@@ -14,7 +14,7 @@ try {
         Write-Host "[OK] Phat hien API dang phan hoi tot qua NodePort: $targetUrl" -ForegroundColor Green
     }
 } catch {
-    Write-Host "[INFO] Cổng NodePort 30080 chua san sang tren localhost. Thu kiem tra port 8000..." -ForegroundColor Yellow
+    Write-Host "[INFO] Cong NodePort 30080 chua san sang tren localhost. Thu kiem tra port 8000..." -ForegroundColor Yellow
 }
 
 # 2. Try port 8000
@@ -35,5 +35,5 @@ if (-not $isNodePortAccessible) {
 
 # 3. Execute demo.ps1 with target Kubernetes URL
 Write-Host "`nDang chay bo kiem thu T1 - T12 tren cum Kubernetes ($targetUrl)...`n" -ForegroundColor Yellow
-& "$PSScriptRoot/demo.ps1" -BaseUrl $targetUrl
+& "$PSScriptRoot/demo.ps1" -BaseUrl $targetUrl -Mode "k8s"
 

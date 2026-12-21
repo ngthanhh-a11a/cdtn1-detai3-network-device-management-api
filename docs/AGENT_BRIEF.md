@@ -1,328 +1,364 @@
-# AGENT_BRIEF.md: Đề tài 3 · API quản trị thiết bị mạng an toàn
+# AGENT_BRIEF.md — Hồ Sơ Kỹ Thuật Toàn Diện Dự Án (Nguồn Chuẩn Duy Nhất Cho AI)
 
-> File này dành cho AI agent (Claude Code, Cursor, Copilot Agent...). Đọc toàn bộ trước khi làm bất cứ việc gì.
-> Ngôn ngữ giao tiếp với người dùng: **tiếng Việt**. Tên biến, comment code, tên file: tiếng Anh.
-
----
-
-## 0. Cách agent phải làm việc (đọc kỹ)
-
-> **CHẾ ĐỘ THỰC HIỆN: 1 NGƯỜI.** Nhóm đăng ký 5 người nhưng chỉ **một người** (người đang trò chuyện với bạn) trực tiếp làm toàn bộ kỹ thuật. Vì vậy:
-> - Mọi chỗ ghi "5 vai", "mỗi người một Phase/branch", "mời 4 thành viên" trong file này chỉ là tham khảo; **bỏ qua phần chia việc**, người dùng làm tuần tự từ Phase 0 đến Phase 9.
-> - Vẫn phải đạt đủ phạm vi của nhóm 5: **toàn bộ bắt buộc + cả 2 mục nâng cao (A, B)**. Khi thiếu thời gian, ưu tiên theo thứ tự: bắt buộc (Phase 1-4) → Docker/giữa kỳ → nâng cao (Phase 6) → Kubernetes (Phase 7) → quét bảo mật/báo cáo (Phase 8). Báo cho người dùng sớm nếu thấy có nguy cơ không kịp, kèm đề xuất cắt gọn.
-> - Khối lượng lớn nên agent ưu tiên **tự động hóa tối đa** (script, test, Compose, manifest) để người dùng chỉ phải làm các việc ở mục 8.
-> - Các việc có thể giao lại cho thành viên khác nếu người dùng muốn (không bắt buộc): soạn slide, viết phần mô tả trong báo cáo, quay video demo, tập thuyết trình. Agent chuẩn bị sẵn nội dung để họ chỉ cần ghép/đọc lại.
-> - Phần phân công trong đề cương và đóng góp của từng người phải được ghi **trung thực**, đúng với việc đã làm.
-> - **QUYẾT ĐỊNH: dùng Fake IOS xuyên suốt dự án**, không phụ thuộc thiết bị Cisco thật/GNS3/EVE-NG. Đề bài cho phép "container SSH" thay thiết bị. Hệ quả: (1) Fake IOS phải mô phỏng **sát IOS thật**, kể cả việc **tự thực thi privilege level ở phía thiết bị** (xem Phase 5 mới); (2) API chỉ biết thiết bị qua host/port/credential trong env để sau này đổi sang thiết bị thật chỉ cần đổi cấu hình; (3) báo cáo phải ghi rõ đây là **mô phỏng** và phần nào được mô phỏng; (4) bỏ qua mọi việc liên quan lấy image Cisco, cài GNS3/EVE-NG.
-
-1. **Kiểm tra trước, làm sau.** Việc đầu tiên: đọc file này, liệt kê (a) điểm chưa rõ, (b) mâu thuẫn, (c) rủi ro kỹ thuật. Hỏi người dùng tối đa 5 câu quan trọng nhất, rồi mới bắt đầu.
-2. **Làm theo từng giai đoạn (Phase) ở mục 7.** Hết mỗi Phase: chạy kiểm tra "Điều kiện hoàn thành", báo cáo ngắn, **dừng và chờ người dùng xác nhận** trước khi sang Phase tiếp.
-3. **Việc nào agent không làm được hoặc không được đụng** (xem mục 8: cài phần mềm lên máy, BIOS, GNS3 GUI, Wireshark GUI, tài khoản GitHub, image Cisco, quay video, thuyết trình...) thì agent **không giả vờ làm**. Thay vào đó in ra khối:
-
-   ```
-   >>> VIỆC CỦA NGƯỜI DÙNG (HUMAN TASK) <<<
-   Mục tiêu: ...
-   Các bước (Windows 11): 1... 2... 3...
-   Kết quả đúng trông như thế nào: ...
-   Dán lại cho agent: <lệnh/ảnh/log cần gửi lại để agent kiểm tra>
-   ```
-   rồi dừng chờ người dùng báo xong.
-4. **An toàn:**
-   - Không chạy lệnh phá hủy (`rm -rf` ngoài thư mục dự án, format, xóa Docker volume khi chưa hỏi).
-   - Không commit bí mật (mật khẩu, JWT secret, `.env`). Chỉ commit `.env.example`.
-   - Không cài phần mềm cấp hệ thống khi chưa xin phép; chỉ đề xuất lệnh.
-   - Mọi thứ chạy trong thư mục dự án, trong Docker hoặc virtualenv.
-5. **Commit nhỏ, rõ nghĩa** (ví dụ `feat(api): add JWT login`, `test: whitelist rejects injection`). **Git log được chấm điểm đóng góp**, nên commit đều đặn theo từng tính năng, không gộp một commit khổng lồ vào phút chót. Commit dưới tài khoản Git của người thực hiện, không mạo danh người khác.
-6. **Mọi thứ phải chạy được và kiểm thử được.** Giảng viên nói rõ: *báo cáo chỉ có lý thuyết, không có thực nghiệm và không có mã nguồn thì không đạt.*
-7. Khi không chắc, **hỏi** thay vì đoán. Khi báo cáo, nêu rõ cái gì đã chạy thật, cái gì chưa kiểm chứng.
+> **Mục đích:** File này là bản tổng hợp kỹ thuật đầy đủ, đã đối chiếu trực tiếp với mã nguồn thực tế, dùng cho AI (hoặc người viết) để:
+> 1. Viết **báo cáo chuyên đề tốt nghiệp hoàn chỉnh, chính xác, chuyên nghiệp** mà không bịa đặt hoặc copy nhầm thông tin cũ.
+> 2. Hiểu ngay toàn bộ kiến trúc, API, CSDL, bảo mật, triển khai, kiểm thử và **các việc còn bỏ dở / lỗi / rủi ro** cần xử lý.
+>
+> **Cập nhật lần cuối:** 2026-12-21 (đối chiếu tại commit `00b5509` + 3 file untracked trong `docs/`).  
+> **Ngôn ngữ giao tiếp/báo cáo:** Tiếng Việt. Tên biến, file, endpoint giữ nguyên tiếng Anh.  
+> **Nguyên tắc trung thực khi viết báo cáo:** Tuyệt đối chỉ mô tả đúng hành vi mã nguồn thực tế, ghi rõ đây là **môi trường mô phỏng Fake IOS**, và phân biệt rạch ròi giữa phần **đã kiểm chứng**, phần **đã viết mã nhưng chưa lưu bằng chứng chạy**, và phần **chưa làm**.
 
 ---
 
-## 1. Bối cảnh (quy định của giảng viên)
+## 1. Tổng Quan Đề Tài & Bối Cảnh Học Phần
 
-- Học phần: **Chuyên đề tốt nghiệp KT CNTT 1**, Khoa CNTT, ĐH Nguyễn Tất Thành.
-- Chủ đề chung: bảo mật mạng và thiết bị + lập trình dịch vụ phía máy chủ + Docker + Kubernetes.
-- Thời gian: **7 tuần**. Nhóm của chúng ta: **5 sinh viên**, đã chọn **Đề tài 3**.
-- Quy tắc khối lượng: nhóm 5 người = **toàn bộ yêu cầu bắt buộc + tối thiểu 2 mục nâng cao**. Đề tài 3 có đúng 2 mục nâng cao nên **làm cả hai**.
-- Sản phẩm cuối: Báo cáo, file lab mô phỏng, kho Git. Thuyết trình 10-15 phút kèm hỏi đáp và demo trực tiếp.
-- **Giữa kỳ (cuối tuần 4): demo 10 phút + báo cáo tiến độ ngắn.** Cần cho thấy: hạ tầng mạng cơ bản, API chạy, Docker Compose, kiểm thử cơ bản.
-
-### Thang điểm (10)
-| Hạng mục | Điểm |
-|---|---|
-| Tiến độ, đề cương, demo giữa kỳ | 1.0 |
-| Phân tích yêu cầu, thiết kế kiến trúc | 1.5 |
-| Triển khai và kiểm thử (mạng, API, container) | **3.5** |
-| Phân tích bảo mật, đánh giá, so sánh giải pháp | **2.0** |
-| Báo cáo và trình bày | 1.5 |
-| Liêm chính học thuật + đóng góp cá nhân (Git log) | 0.5 |
-
-### Lịch 7 tuần
-- Tuần 1: đề cương 1-2 trang (mục tiêu, phạm vi, công cụ, phân công, kế hoạch).
-- Tuần 2: sơ đồ topo, quy hoạch IP, ma trận chính sách, thiết kế API mẫu, kế hoạch kiểm thử. Báo cáo tiến độ 10 phút.
-- Tuần 3-4: dựng hạ tầng mạng cơ bản, lập trình API, Docker Compose, kiểm thử cơ bản. **Demo giữa kỳ cuối tuần 4.**
-- Tuần 5: Kubernetes, kịch bản tấn công/phòng thủ, tối ưu, mục nâng cao. Kiểm tra tiến độ 10 phút.
-- Tuần 6: hoàn thiện báo cáo kỹ thuật, kiểm thử tự động toàn diện, quét bảo mật image/mã nguồn, nộp bản nháp.
-- Tuần 7: chỉnh sửa, nộp sản phẩm cuối, thuyết trình + demo.
+- **Học phần:** Chuyên đề tốt nghiệp KT CNTT 1 — Khoa CNTT, Đại học Nguyễn Tất Thành.
+- **Tên đề tài (Đề tài 3):** API quản trị thiết bị mạng an toàn: xác thực, phân quyền theo vai trò (JEA) và kiểm toán hoạt động.
+- **Thời lượng học phần:** 7 tuần (nhóm đăng ký 5 sinh viên; Git log thực tế hiện ghi nhận 1 tài khoản thực hiện — xem Mục 10).
+- **Mục tiêu cốt lõi:** Thay thế truy cập SSH thủ công bằng REST API Gateway tập trung theo mô hình **AAA** (Authentication, Authorization, Accounting), nguyên lý đặc quyền tối thiểu **Just Enough Administration (JEA)** và gia cố bảo mật (**Security Hardening**).
+- **Yêu cầu gốc:**
+  - *Bắt buộc:* FastAPI + JWT + 3 vai trò (`Viewer`, `Operator`, `Admin`); ánh xạ Privilege Level Cisco IOS (`1`, `5`, `15`); Netmiko SSHv2 + whitelist 3–5 lệnh chống Command Injection; Accounting append-only + API tra cứu log; Docker + biến môi trường/Secret.
+  - *Nâng cao (phải làm cả 2 cho nhóm 5 người):*
+    - **A:** Xác thực hai yếu tố **TOTP/2FA (RFC 6238)**.
+    - **B:** **Rate limiting** và tự **khóa IP/tài khoản** khi đăng nhập sai liên tiếp.
+  - *Yêu cầu chung bổ sung:* Docker Compose, Kubernetes, kiểm thử tự động, quét bảo mật image/mã nguồn (`bandit`, `pip-audit`, `Trivy`), phân tích bảo mật & so sánh giải pháp, cấu trúc `/docs /src /deploy /configs /scripts`.
+- **Thang điểm (10.0):**
+  - Tiến độ, đề cương, demo giữa kỳ: `1.0`
+  - Phân tích yêu cầu, thiết kế kiến trúc: `1.5`
+  - Triển khai và kiểm thử (mạng, API, container): `3.5`
+  - Phân tích bảo mật, đánh giá, so sánh giải pháp: `2.0`
+  - Báo cáo và trình bày: `1.5`
+  - Liêm chính học thuật + đóng góp cá nhân (Git log): `0.5`
 
 ---
 
-## 2. Đề tài 3: yêu cầu gốc
+## 2. Trạng Thái Hoàn Thành Theo Từng Giai Đoạn (Phase 0–9)
 
-**Tên:** API quản trị thiết bị mạng an toàn: xác thực, phân quyền theo vai trò (JEA) và kiểm toán hoạt động.
-**Công cụ gợi ý:** Python FastAPI, Netmiko/Paramiko, GNS3/EVE-NG (Cisco vIOS/IOL hoặc container SSH), Docker.
-**Ý tưởng:** thay SSH thủ công bằng dịch vụ API tập trung theo AAA + Just Enough Administration. Mọi truy cập thiết bị đi qua API có xác thực, phân quyền theo vai trò và ghi log kiểm toán.
-
-### Bắt buộc
-1. REST API bằng FastAPI, xác thực **JWT**, **3 vai trò: Viewer, Operator, Admin**.
-2. Ánh xạ vai trò → Privilege Level trên Cisco IOS: Viewer → Level 1; Operator → level tùy biến (lệnh show); Admin → Level 15.
-3. Netmiko kết nối **SSH v2**; **whitelist lệnh nghiêm ngặt (3-5 lệnh duyệt trước)**, chống triệt để Command Injection.
-4. **Accounting:** lưu toàn bộ hoạt động (ai, lệnh gì, thời gian, kết quả từ router) vào CSDL **append-only**; có API tra cứu log.
-5. Đóng gói Docker; thông tin đăng nhập thiết bị qua **biến môi trường/Secret** an toàn.
-
-### Nâng cao (nhóm 5 người: làm cả hai)
-- A. Xác thực hai yếu tố **TOTP/2FA** (hoặc RADIUS) cho tài khoản API.
-- B. **Rate limiting** và tự **khóa IP/tài khoản** khi đăng nhập sai liên tiếp.
-
-### Yêu cầu chung phải đáp ứng thêm
-- Có Docker Compose (tuần 3-4), có Kubernetes (kind/k3s/minikube) (tuần 5).
-- Chỉ cần Swagger UI hoặc script cURL/HTML đơn giản để demo, **không cần giao diện phức tạp**.
-- Kiểm thử tự động, quét bảo mật image/mã nguồn (Trivy, bandit...).
-- Có phân tích bảo mật, so sánh giải pháp (ví dụ: API-gateway + whitelist so với SSH trực tiếp; JWT so với session; TOTP so với RADIUS).
-- Cấu trúc thư mục repo: `/docs /src /deploy /configs /scripts`.
+| Phase | Nội dung | Trạng thái | Ghi chú thực tế |
+|---|---|:---:|---|
+| Phase 0 | Môi trường phát triển | **Hoàn thành** | Có Python 3.12.4 (`.venv`), Docker CLI, `kubectl.exe`. Chưa cài `bandit`, `pip-audit`, `trivy`, `kind`, `minikube`. |
+| Phase 1 | Khung repo & Fake IOS SSH | **Hoàn thành** | Có `src/fake_ios/server.py`, `scripts/netmiko_smoke.py`, GitHub remote `origin/main`. |
+| Phase 2 | API lõi (JWT, RBAC, Whitelist, Netmiko) | **Hoàn thành** | Đã triển khai đủ endpoint, Việt hóa thông báo (`b788d31`), `pytest` xanh. |
+| Phase 3 | Accounting Append-Only + SHA-256 Chain | **Hoàn thành** | SQLite WAL, 2 trigger cấm UPDATE/DELETE, chuỗi băm SHA-256, `/audit/logs`, `/audit/verify`, `verify_chain.py`. |
+| Phase 4 | Docker Compose & Gói demo giữa kỳ | **Xong mã, thiếu video** | Có `docker-compose.yml`, 2 Dockerfile non-root, `scripts/demo.ps1`, slide & kịch bản demo. Chưa có video/ảnh chụp dự phòng trong repo. |
+| Phase 5 | Hoàn thiện Fake IOS đa thiết bị (R1, R2, R3) | **Xong một phần** | Có 3 container R1/R2/R3 cô lập, tự kiểm tra priv 1/5/15. **Thiếu:** `configs/R1-running-config.txt`, `docs/simulation-notes.md`, dữ liệu riêng cho từng router, test tự động đa thiết bị R2/R3, ảnh chụp Wireshark/tshark. |
+| Phase 6 | Nâng cao A (TOTP 2FA) + B (Rate Limit & Lockout) | **Hoàn thành** | Đã code & pass `pytest` (`T11`, `T12`). Chưa lưu bằng chứng thử bằng app Authenticator điện thoại. |
+| Phase 7 | Kubernetes (`deploy/k8s/`) | **Xong mã, chưa lưu bằng chứng** | Có đủ 8 manifest (`00`–`07`), `deploy-k8s.ps1`, `demo-k8s.ps1`, `phase7-kubernetes.md`. Chưa có log/ảnh chụp chạy thật trên cluster; `demo-k8s.ps1` bị dính bug reset DB qua `docker compose` ở T12. |
+| Phase 8 | Quét bảo mật & Báo cáo kỹ thuật hoàn chỉnh | **Chưa làm** | Chưa cài/chạy `bandit`, `pip-audit`, `Trivy`; chưa có file báo cáo kỹ thuật đầy đủ theo chương mục. |
+| Phase 9 | Chốt repo, kiểm tra liêm chính & Thuyết trình | **Chưa hoàn tất** | Còn 3 file untracked trong `docs/`, Git log chỉ có 1 tài khoản, nhiều sai lệch giữa các file tài liệu và code thực tế. |
 
 ---
 
-## 3. Kiến trúc đề xuất
+## 3. Cấu Trúc Thư Mục & Kiểm Kê Toàn Bộ File Thực Tế
 
+```text
+cdtn1/
+├─ .dockerignore                 # Đã loại trừ .git, .venv, *.db, docs, .env, *.pem, *.key, ssh_host_rsa_key*
+├─ .env                          # File env local (được .gitignore bỏ qua, chứa 23 biến)
+├─ .gitignore                    # Bỏ qua .env, *.key, ssh_host_rsa_key*, *.db, .venv, .pytest_cache
+├─ audit.db                      # File SQLite local ở gốc (được .gitignore bỏ qua)
+├─ docker-compose.yml            # Stack 4 container: api, r1, r2, r3 trên mạng 172.20.0.0/24
+├─ pytest.ini                    # Cấu hình filterwarnings (đã bỏ option pytest-asyncio thừa)
+├─ README.md                     # Tài liệu tổng quan (đã đồng bộ với code 2026-12-21)
+├─ requirements.txt              # 13 dependencies Python thực dùng (đã dọn gói thừa, thêm python-dotenv)
+├─ configs/
+│  └─ .env.example               # Mẫu biến môi trường (36 dòng; thiếu R1-running-config.txt)
+├─ deploy/
+│  ├─ Dockerfile.api             # python:3.12-slim, curl, non-root UID 10001, healthcheck /health
+│  ├─ Dockerfile.fake_ios        # python:3.12-slim, paramiko+cryptography, non-root UID 10002
+│  └─ k8s/
+│     ├─ 00-namespace.yaml       # Namespace netsec
+│     ├─ 01-secret.yaml          # Opaque Secret (plaintext stringData — ĐÃ COMMIT!)
+│     ├─ 02-configmap.yaml       # ConfigMap netsec-config
+│     ├─ 03-pvc.yaml             # PVC sqlite-pvc 1Gi ReadWriteOnce
+│     ├─ 04-routers.yaml         # 3 Deployment + 3 ClusterIP Service (router-r1/r2/r3:22)
+│     ├─ 05-api.yaml             # Deployment netsec-api (replicas:1, Recreate, initContainer seed)
+│     ├─ 06-networkpolicy.yaml   # Zero-trust Ingress TCP 22 tới tier=router chỉ từ app=netsec-api
+│     ├─ 07-service.yaml         # NodePort 30080 -> 8000
+│     └─ deploy-k8s.ps1          # Tự build image, load vào Kind (nếu có), apply 00-07, wait Ready
+├─ docs/
+│  ├─ AGENT_BRIEF.md             # File này (nguồn sự thật duy nhất cho AI)
+│  ├─ phase6-security-hardening.md   # Đặc tả Phase 6 (đã đồng bộ với code)
+│  ├─ phase7-kubernetes.md       # Đặc tả Phase 7 (đã đồng bộ với code)
+│  ├─ slides-thuyet-trinh.md     # Outline 8 slide + bảng kịch bản demo 15 phút (đã đồng bộ)
+│  ├─ kich-ban-demo-thao-tac-tay.md  # Kịch bản thao tác tay 2 tab Swagger UI + PowerShell (đã đồng bộ)
+│  ├─ ke-hoach-phan-cong-5-thanh-vien.md  # [UNTRACKED] Phân vai 5 TV (đã đồng bộ thông số kỹ thuật)
+│  ├─ mo-hinh-trien-khai-hoat-dong.md     # [UNTRACKED] Mô hình triển khai Mermaid (đã đồng bộ)
+│  └─ mo-hinh-trien-khai.drawio           # [UNTRACKED] Sơ đồ draw.io (đã đồng bộ)
+├─ scripts/
+│  ├─ demo.ps1                   # Script kiểm thử tự động T1-T12 (14 checks, hỗ trợ -Mode docker/k8s/auto/none, reset cả RAM & DB)
+│  ├─ demo-k8s.ps1               # Dò NodePort 30080 / port 8000 rồi gọi demo.ps1 -Mode k8s
+│  ├─ netmiko_smoke.py           # Test Netmiko trực tiếp vào 127.0.0.1:2222 cho 3 tài khoản
+│  ├─ seed_users.py              # Seed/upsert viewer, operator, admin (bcrypt) vào SQLite
+│  └─ verify_chain.py            # CLI kiểm tra chuỗi băm SHA-256 của audit_log
+└─ src/
+   ├─ __init__.py
+   ├─ api/
+   │  ├─ __init__.py
+   │  ├─ main.py                 # 474 dòng: FastAPI app, middleware, 10 endpoints, lifespan
+   │  ├─ config.py               # 112 dòng: Pydantic Settings & validate secret production
+   │  ├─ database.py             # 96 dòng: SQLite WAL, schema users/audit_log, 2 triggers
+   │  ├─ models.py               # 84 dòng: 13 Pydantic schemas request/response
+   │  ├─ auth.py                 # 239 dòng: bcrypt, JWT HS256, lockout, TOTP 2FA
+   │  ├─ rbac.py                 # 48 dòng: Role enum, whitelist 5 lệnh, ROLE_COMMAND_MATRIX
+   │  ├─ whitelist.py            # 60 dòng: FORBIDDEN_CHARS, exact match, canonical constant
+   │  ├─ device.py               # 94 dòng: ánh xạ role->credential, Netmiko SSH execution
+   │  ├─ audit.py                # 175 dòng: SHA-256 hash chain, thread lock, verify
+   │  └─ rate_limiter.py         # 87 dòng: Sliding-window rate limit + IP lockout in-memory
+   ├─ fake_ios/
+   │  ├─ __init__.py
+   │  ├─ server.py               # 322 dòng: Paramiko SSH server mô phỏng Cisco IOSv
+   │  └─ ssh_host_rsa_key        # Private RSA host key local (.gitignore bỏ qua, .dockerignore KHÔNG bỏ qua!)
+   └─ tests/
+      ├─ __init__.py
+      ├─ conftest.py             # 118 dòng: DB tạm cô lập, reset limiter, Fake IOS thread :2222
+      ├─ test_api_core.py        # 235 dòng: 22 tests (T1-T7, T10, 404, 502/504)
+      ├─ test_audit.py           # 126 dòng: 4 tests (T8, T9, hash chain verify & tamper)
+      ├─ test_advanced_security.py  # 197 dòng: 4 tests (T11, T12 lockout & rate limit)
+      └─ test_fake_ios.py        # 94 dòng: 3 tests (direct Netmiko viewer/operator/admin)
 ```
-[Client: Swagger UI / curl / test script]
-        │ HTTPS/HTTP + JWT (+ TOTP khi login)
-        ▼
-[FastAPI service]  ──► [SQLite: users, audit_log (append-only)]
-   │  auth → role check → whitelist check → audit (trước & sau)
-   │  Netmiko (SSH v2)
-   ▼
-[Thiết bị mạng]
-   Giai đoạn đầu: container "fake IOS SSH" (Python/paramiko)
-   Giai đoạn sau: Cisco IOL/vIOS trong GNS3/EVE-NG
+
+---
+
+## 4. Kiến Trúc Tổng Thể & Hạ Tầng Triển Khai
+
+### 4.1. Pipeline phòng thủ chiều sâu 6 lớp (Defense-in-Depth)
+
+```mermaid
+flowchart TD
+    Client["Client (Swagger UI / PowerShell / CLI)"] --> L1["Lớp 1: Rate Limiter & IP Lockout (in-memory)<br/>Global: 120 req/60s | Login: 15 req/60s | IP lockout: 5 fails/15m"]
+    L1 --> L2["Lớp 2: Xác thực danh tính & Account Lockout<br/>JWT HS256 (30m) + bcrypt + TOTP 2FA (RFC 6238) + DB Lockout 5 fails/15m"]
+    L2 --> L3["Lớp 3: Phân quyền API (RBAC / JEA)<br/>Viewer / Operator / Admin"]
+    L3 --> L4["Lớp 4: Whitelist & Anti-Injection<br/>FORBIDDEN_CHARS, len<=64, exact match -> hằng số chuẩn"]
+    L4 --> L5["Lớp 5: Netmiko SSHv2 & Privilege Level trên Router<br/>viewer (Priv 1) | operator (Priv 5) | admin (Priv 15)"]
+    L5 --> L6["Lớp 6: Append-Only Accounting<br/>SQLite WAL + 2 triggers + SHA-256 hash chain"]
+    L6 --> Router["Thiết bị Cisco giả lập R1 / R2 / R3 (SSH nội bộ TCP 22)"]
 ```
 
-### Quyết định thiết kế (agent bám theo, trừ khi người dùng đổi)
-- **Ngôn ngữ/framework:** Python 3.11+, FastAPI, Uvicorn, SQLAlchemy (hoặc sqlite3 thuần), Netmiko, PyJWT, passlib[bcrypt], pyotp (TOTP), slowapi hoặc tự viết rate limiter, pytest, httpx.
-- **CSDL:** SQLite cho dễ đóng gói (có thể nâng PostgreSQL sau).
-- **Thiết bị giả lập giai đoạn đầu:** *không* dùng OpenSSH Linux thuần vì không có prompt kiểu IOS và Netmiko `cisco_ios` sẽ bị treo khi dò prompt. Hãy viết một **SSH server giả lập IOS** bằng paramiko, yêu cầu tối thiểu:
-  - Prompt `Router>` cho user privilege 1, `Router#` cho privilege ≥ 2.
-  - Chấp nhận các lệnh Netmiko gửi khi vào phiên: `terminal length 0`, `terminal width 511`.
-  - Trả dữ liệu mẫu cho các lệnh trong whitelist; lệnh lạ trả `% Invalid input detected at '^' marker.`
-  - 3 tài khoản `viewer` (priv 1), `operator` (priv 5), `admin` (priv 15); lệnh vượt quyền trả `% Invalid input...` hoặc `Command authorization failed.`
-- **Thiết bị thật (Phase 5):** Cisco IOL/vIOS trong GNS3/EVE-NG. Cấu hình mẫu:
+### 4.2. Hạ tầng Docker Compose (`docker-compose.yml`)
+- Mạng bridge nội bộ cô lập: `net_management` (`172.20.0.0/24`).
+- Volume bền vững: `sqlite_data` (tên Docker: `net_mgmt_sqlite_data`) mount vào `/app/data` chứa `audit.db`.
+- 4 container (`restart: unless-stopped`):
+  - `net_mgmt_api` (`api`, `172.20.0.10`): chạy user `appuser` (UID/GID `10001`), mở duy nhất cổng `8000:8000` ra host, `ENVIRONMENT=production`, đọc biến nhạy cảm từ `.env`, `depends_on: r1, r2, r3`.
+  - `router_r1` (`r1`, `172.20.0.11:22`): `ROUTER_HOSTNAME=R1`, chạy user `routeruser` (UID/GID `10002`), **không mở cổng host**.
+  - `router_r2` (`r2`, `172.20.0.12:22`): `ROUTER_HOSTNAME=R2`, **không mở cổng host**.
+  - `router_r3` (`r3`, `172.20.0.13:22`): `ROUTER_HOSTNAME=R3`, **không mở cổng host**.
+- **Lưu ý Dockerfile:**
+  - `Dockerfile.api`: cài `curl` cho `HEALTHCHECK` (`http://localhost:8000/health`, interval 10s, timeout 5s, start-period 5s, retries 3). Chạy `uvicorn src.api.main:app --host 0.0.0.0 --port 8000` (1 worker).
+  - `Dockerfile.fake_ios`: chỉ cài `paramiko cryptography`, không cài toàn bộ `requirements.txt`.
 
+### 4.3. Hạ tầng Kubernetes (`deploy/k8s/`, namespace `netsec`)
+- `00-namespace.yaml`: Namespace `netsec`.
+- `01-secret.yaml`: `netsec-secrets` (`Opaque`) chứa `JWT_SECRET`, `SEED_*_PASSWORD`, `DEVICE_USER_*`, `DEVICE_PASS_*` *(đang để plaintext `stringData` và đã commit Git — cần cảnh báo bảo mật trong báo cáo)*.
+- `02-configmap.yaml`: `netsec-config` chứa `ENVIRONMENT=production`, `DATABASE_URL=sqlite:////app/data/audit.db`, `DEVICE_R1_HOST=router-r1`, `DEVICE_R2_HOST=router-r2`, `DEVICE_R3_HOST=router-r3`, các tham số rate limit và lockout.
+- `03-pvc.yaml`: `sqlite-pvc`, `1Gi`, `ReadWriteOnce`.
+- `04-routers.yaml`: 3 Deployment (`fake-ios-r1`, `fake-ios-r2`, `fake-ios-r3`, `runAsNonRoot: true`, `runAsUser: 10002`, image `cdtn1-fake-ios:latest`, `imagePullPolicy: IfNotPresent`) + 3 Service `ClusterIP` (`router-r1`, `router-r2`, `router-r3`, TCP 22).
+- `05-api.yaml`: Deployment `netsec-api`, **`replicas: 1`**, **`strategy: Recreate`** (bắt buộc để tránh multi-writer & lock file SQLite WAL), `runAsUser: 10001`, `fsGroup: 10001`, `initContainers: init-seed-db` chạy `python scripts/seed_users.py`, `livenessProbe` & `readinessProbe` vào `GET /health:8000`.
+- `06-networkpolicy.yaml`: `isolate-routers-zero-trust` — áp dụng cho `tier: router`, chỉ cho phép Ingress TCP `22` từ pod có label `app: netsec-api`. *(Lưu ý: chỉ có hiệu lực nếu CNI cluster hỗ trợ NetworkPolicy như Calico/Cilium; Docker Desktop K8s/kindnet mặc định có thể không enforce).*
+- `07-service.yaml`: `netsec-api-service`, `NodePort` `30080` → `8000`.
+
+### 4.4. Cấu hình biến môi trường (`configs/.env.example`)
+Gồm 23 biến (chỉ liệt kê tên, không chép secret):
+- Ứng dụng: `ENVIRONMENT`, `API_HOST`, `API_PORT`, `JWT_SECRET`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `DATABASE_URL`.
+- Thiết bị: `DEVICE_TYPE`, `DEVICE_R1_HOST/PORT`, `DEVICE_R2_HOST/PORT`, `DEVICE_R3_HOST/PORT`.
+- Tài khoản SSH thiết bị: `DEVICE_USER_VIEWER/OPERATOR/ADMIN`, `DEVICE_PASS_VIEWER/OPERATOR/ADMIN`.
+- Mật khẩu seed tài khoản API: `SEED_VIEWER_PASSWORD`, `SEED_OPERATOR_PASSWORD`, `SEED_ADMIN_PASSWORD`.
+- Ràng buộc `production`: `config.py` chặn khởi động nếu `JWT_SECRET` chứa `"default-insecure"` hoặc ngắn hơn 32 ký tự; `seed_users.py` chặn nếu thiếu `SEED_*_PASSWORD`. *(Chưa validate `DEVICE_PASS_*` trong production).*
+
+---
+
+## 5. Đặc Tả REST API Chính Xác Theo Mã Nguồn (`src/api/main.py`)
+
+Title Swagger: `"Hệ Thống API Quản Trị Thiết Bị Mạng An Toàn"` · Version: `1.0.0`.
+
+| Nhóm | Method | Path | Quyền | Request / Query | Response / Mã HTTP | Ghi chú chính xác từ code |
+|---|---|---|---|---|---|---|
+| General | `GET` | `/health` | Public (bỏ qua global rate limit) | — | `200`: `{"status": "ok", "version": "1.0.0"}` | **CHỈ** trả cứng `status="ok"`; **không** kiểm tra kết nối SSH tới R1/R2/R3. |
+| Authentication | `POST` | `/auth/login` | Public (Login rate limit 15/60s + IP lockout) | JSON: `{username, password, otp?}` | `200`: `{access_token, token_type:"bearer"}`; `401` (sai user/pass/OTP); `423` (bị khóa TK hoặc IP); `429` (rate limit) | Khi bật 2FA mà thiếu/sai OTP, trả thông báo tiếng Việt chung `"Tên đăng nhập, mật khẩu hoặc mã xác thực không chính xác."` để **chống lộ trạng thái 2FA**. |
+| Authentication | `POST` | `/auth/totp/setup` | JWT | — | `200`: `{secret, provisioning_uri, instructions}` | Sinh Base32 secret ngẫu nhiên, đặt `is_totp_enabled = 0` (chưa kích hoạt). Ghi audit `ALLOWED`. |
+| Authentication | `POST` | `/auth/totp/verify` | JWT | JSON: `{code}` (đúng 6 ký tự) | `200`: `{status:"ok", detail}`; `400` (mã sai) | Xác thực `valid_window=1` (±30s). Đúng → đặt `is_totp_enabled = 1`, audit `ALLOWED`; sai → audit `DENIED`. |
+| Authentication | `POST` | `/auth/totp/disable` | JWT | JSON: `{password}` | `200`: `{status:"ok", detail}`; `401` (sai mật khẩu) | Kiểm tra mật khẩu bcrypt, xóa `totp_secret = NULL`, đặt `is_totp_enabled = 0`. Ghi audit. |
+| User | `GET` | `/me` | JWT | — | `200`: `{username, role}` | Lấy từ payload JWT đã đối chiếu user còn `is_active` trong SQLite. |
+| Commands | `GET` | `/commands/allowed` | JWT | — | `200`: `{role, allowed_commands}` | Trả danh sách lệnh đã sort theo vai trò. |
+| Device Management | `POST` | `/devices/{device_id}/commands` | JWT + RBAC + Whitelist | JSON: `{command}` (1–64 chars) | `200`: `{device_id, command, output}`; `422` (ký tự cấm/độ dài); `403` (ngoài whitelist/vượt quyền); `404` (device lạ); `502`/`504` (lỗi SSH/timeout) | Gọi Netmiko bất đồng bộ qua `asyncio.to_thread` để không block event loop. **Cả 422, 403, 404, 502/504 và 200 đều ghi `audit_log`.** |
+| Audit & Accounting | `GET` | `/audit/logs` | JWT | Query: `username?`, `status?`, `start_time?`, `end_time?`, `limit` (1–500, mặc định 100), `offset` (≥0) | `200`: `{total, logs:[...]}` | Non-admin **luôn bị ép lọc `effective_username = caller_username`**. Lưu ý: `total` hiện là `len(logs)` (số dòng trả về sau limit/offset, không phải tổng toàn bảng). |
+| Audit & Accounting | `POST` | `/audit/verify` | Admin only | — | `200`: `{is_valid, scanned_records, message}`; `403` (non-admin) | Quét từ `id ASC` từ `GENESIS_HASH` để phát hiện đứt gãy `prev_hash` hoặc sai lệch SHA-256. |
+
+> Middleware `global_rate_limit_middleware` bỏ qua rate limit cho: `/health`, `/docs`, `/openapi.json`, `/redoc`.
+
+---
+
+## 6. Phân Quyền JEA, Whitelist & Chống Command Injection
+
+### 6.1. Ánh xạ vai trò API ↔ Tài khoản SSH thiết bị ↔ Ma trận lệnh
+
+| Tài khoản mặc định | Mật khẩu mẫu (dev/env) | Vai trò API | SSH User trên Router | Privilege Level | Prompt IOS | Lệnh được phép |
+|---|---|---|:---:|:---:|:---:|---|
+| `viewer` | `viewer123` | `Viewer` | `viewer` | Level 1 | `R1>` | `show version`, `show ip interface brief` |
+| `operator` | `operator123` | `Operator` | `operator` | Level 5 | `R1#` | + `show ip route`, `show interfaces` |
+| `admin` | `admin123` | `Admin` | `admin` | Level 15 | `R1#` | + `show running-config` |
+
+- Toàn bộ 5 lệnh đều là lệnh **chỉ đọc (`show`)** — hệ thống **không có** lệnh cấu hình/thay đổi trạng thái mạng.
+- `device_id` đăng ký trong `settings.registered_devices`: `r1`/`1`, `r2`/`2`, `r3`/`3` (case-insensitive, strip).
+
+### 6.2. Cơ chế chống Command Injection (`src/api/whitelist.py`)
+- **KHÔNG dùng regex**; dùng kiểm tra trực tiếp & so khớp chính xác (exact match — an toàn hơn, không ReDoS):
+  1. Kiểm tra độ dài: `1 <= len(raw_command) <= 64` (vi phạm → `HTTP 422`).
+  2. Kiểm tra tập ký tự cấm `FORBIDDEN_CHARS`: `"\n", "\r", "\x00", ";", "|", "&", "`", "$", ">", "<"` (có bất kỳ ký tự nào → `HTTP 422`).
+  3. Chuẩn hóa: `" ".join(raw_command.strip().split()).lower()`.
+  4. Kiểm tra thuộc `ALL_WHITELISTED_COMMANDS` (sai → `HTTP 403`).
+  5. Kiểm tra thuộc `ROLE_COMMAND_MATRIX[role]` (sai → `HTTP 403`).
+  6. Trả về **hằng số chuẩn trong `ALL_WHITELISTED_COMMANDS`**, không bao giờ truyền chuỗi thô của người dùng xuống Netmiko.
+
+### 6.3. Kết nối Netmiko (`src/api/device.py`)
+- `device_type = "cisco_ios"`, `fast_cli = False`, `conn_timeout = 5`, `auth_timeout = 5`, `read_timeout = 10`.
+- Lỗi xác thực / không kết nối được → `HTTP 502 Bad Gateway`; timeout → `HTTP 504 Gateway Timeout`.
+- Mở kết nối SSH mới cho từng request và đóng ngay sau khi nhận output (`conn.disconnect()`).
+
+---
+
+## 7. CSDL SQLite, Bảo Mật Nâng Cao & Kiểm Toán Chuỗi Băm
+
+### 7.1. Schema SQLite (`src/api/database.py`, `PRAGMA journal_mode=WAL;`, `foreign_keys=ON;`)
+- **Bảng `users`:** `id`, `username (UNIQUE)`, `password_hash`, `role`, `totp_secret`, `is_totp_enabled (DEFAULT 0)`, `failed_logins (DEFAULT 0)`, `locked_until`, `is_active (DEFAULT 1)`, `created_at`.
+  - Có migration tương thích ngược tự động thêm `is_totp_enabled` nếu DB cũ chưa có.
+- **Bảng `audit_log`:** `id`, `ts_utc`, `username`, `role`, `source_ip`, `device_id`, `command`, `status`, `device_output`, `prev_hash`, `hash`.
+- **SQLite Triggers (tên chính xác):**
+  - `trg_audit_log_no_update`: `BEFORE UPDATE ON audit_log` → `RAISE(ABORT, 'audit_log is append-only: UPDATE forbidden')`.
+  - `trg_audit_log_no_delete`: `BEFORE DELETE ON audit_log` → `RAISE(ABORT, 'audit_log is append-only: DELETE forbidden')`.
+- **Xử lý đường dẫn Windows:** Nếu `os.name == "nt"` và `DATABASE_URL` chứa `/app/data`, tự động fallback về `"audit.db"` cục bộ để tránh lỗi quyền `C:\app\data`.
+
+### 7.2. Thuật toán chuỗi băm SHA-256 (`src/api/audit.py`)
+- `GENESIS_HASH = "0" * 64`.
+- `MAX_OUTPUT_LENGTH = 4096` (cắt output tối đa 4096 ký tự trước khi băm và lưu).
+- Công thức payload chính xác:
+  ```text
+  f"{prev_hash}|{ts_utc}|{username}|{role}|{source_ip}|{dev}|{cmd}|{status}|{out}"
   ```
-  hostname R1
-  ip domain-name lab.local
-  crypto key generate rsa modulus 2048
-  ip ssh version 2
-  username viewer   privilege 1  secret <pass>
-  username operator privilege 5  secret <pass>
-  username admin    privilege 15 secret <pass>
-  privilege exec level 5 show ip route
-  privilege exec level 5 show interfaces
-  privilege exec level 5 show ip interface brief
-  privilege exec level 5 show version
-  line vty 0 4
-   login local
-   transport input ssh
-  ```
-  (Agent kiểm lại cú pháp `privilege exec level` cho đúng phiên bản IOS khi làm thật.)
+  rồi tính `hashlib.sha256(payload.encode("utf-8")).hexdigest()`.
+- Đồng bộ đa luồng bằng `_audit_lock = threading.Lock()` *(chỉ bảo vệ trong phạm vi 1 process/worker)*.
+- **Giá trị `status` thực tế trong `audit_log`:** `LOGIN_OK`, `LOGIN_FAIL`, `ALLOWED`, `DENIED`, `ERROR`.
+- **Chuỗi `command` của các sự kiện xác thực:**
+  - `POST /auth/login`
+  - `POST /auth/login (ACCOUNT_LOCKED)` *(đi kèm `status = "LOGIN_FAIL"`, không phải `DENIED`)*
+  - `POST /auth/login (INVALID_OTP)` *(đi kèm `status = "LOGIN_FAIL"`)*
+  - `POST /auth/totp/setup`, `POST /auth/totp/verify (ENABLED)`, `POST /auth/totp/verify (INVALID_CODE)`, `POST /auth/totp/disable`, `POST /auth/totp/disable (INVALID_PASSWORD)`.
 
-### Ma trận vai trò → lệnh (đề xuất, 5 lệnh)
-| Lệnh | Viewer (L1) | Operator (L5) | Admin (L15) |
-|---|:--:|:--:|:--:|
-| `show version` | ✅ | ✅ | ✅ |
-| `show ip interface brief` | ✅ | ✅ | ✅ |
-| `show ip route` | ❌ | ✅ | ✅ |
-| `show interfaces` | ❌ | ✅ | ✅ |
-| `show running-config` | ❌ | ❌ | ✅ |
-
-### Ánh xạ tài khoản
-API không để người dùng nhập credential thiết bị. API giữ 3 tài khoản thiết bị (đọc từ env/Secret) và chọn theo vai trò JWT: Viewer dùng `viewer`, Operator dùng `operator`, Admin dùng `admin`. **Phân quyền hai lớp:** (1) whitelist + ma trận ở API, (2) privilege level ngay trên thiết bị (phòng thủ chiều sâu).
+### 7.3. Cơ chế Phase 6 (`auth.py`, `rate_limiter.py`)
+- **JWT:** `HS256`, mặc định hết hạn **`30` phút** (`ACCESS_TOKEN_EXPIRE_MINUTES = 30`), claim `sub`, `role`, `iat`, `exp`.
+- **Bcrypt:** `bcrypt.gensalt()` + `bcrypt.hashpw()` / `bcrypt.checkpw()` trực tiếp.
+- **TOTP 2FA (RFC 6238):** `pyotp.random_base32()`, `issuer_name="NetMgmtSecureAPI"`, `valid_window=1`, chu kỳ 30s, mã 6 số.
+- **Khóa 2 tầng (Defense-in-Depth):**
+  - *Tầng tài khoản (SQLite):* `failed_logins >= 5` (sai mật khẩu hoặc sai OTP) → khóa `15` phút (`HTTP 423`). Kiểm tra `is_account_locked()` trước `verify_password()` để tránh tốn CPU bcrypt. Hết 15 phút tự động reset khi có request kiểm tra.
+  - *Tầng IP (RAM — `limiter.check_ip_lockout`):* `>= 5` lần sai trong `15` phút trên cùng IP → `HTTP 423` + header `Retry-After`.
+- **Rate Limiting (RAM — Sliding Window, `threading.Lock`):**
+  - `login:{client_ip}`: tối đa **15 requests / 60s** → `HTTP 429` + `Retry-After`.
+  - `global:{client_ip}`: tối đa **120 requests / 60s** → `HTTP 429` + `Retry-After`.
 
 ---
 
-## 4. Đặc tả API
+## 8. Thiết Bị Giả Lập Fake Cisco IOS (`src/fake_ios/server.py`)
 
-| Method | Path | Quyền | Mô tả |
-|---|---|---|---|
-| GET | `/health` | công khai | Trạng thái dịch vụ |
-| POST | `/auth/login` | công khai | username+password (+ `otp` ở Phase 6) → JWT |
-| GET | `/me` | đã đăng nhập | Thông tin user và vai trò |
-| GET | `/commands/allowed` | đã đăng nhập | Danh sách lệnh vai trò này được chạy |
-| POST | `/devices/{device_id}/commands` | đã đăng nhập | Body `{"command": "show version"}`; chạy qua Netmiko nếu qua mọi kiểm tra |
-| GET | `/audit/logs` | Admin xem tất cả; vai trò khác chỉ xem log của mình | Lọc theo user, thời gian, trạng thái |
-
-**Mã phản hồi:** 401 (chưa/sai xác thực), 403 (sai vai trò hoặc lệnh không được phép), 422 (dữ liệu không hợp lệ), 429 (rate limit), 423 (tài khoản bị khóa), 502/504 (thiết bị lỗi/timeout).
-
-### Quy tắc chống Command Injection (bắt buộc)
-- So khớp **chính xác** sau khi chuẩn hóa (`strip`, gộp khoảng trắng, hạ chữ thường) với danh sách cho phép. **Không** dùng `startswith`, không nối chuỗi từ input vào lệnh.
-- Từ chối nếu có ký tự điều khiển/xuống dòng (`\n`, `\r`, `\x00`), `;`, `|`, `&`, `` ` ``, `$`, `>`, `<`, độ dài > 64.
-- Lệnh gửi cho Netmiko lấy **từ hằng số whitelist**, không phải chuỗi thô từ người dùng.
-- Mọi lần bị chặn đều ghi audit với trạng thái `DENIED`.
-
-### Accounting append-only
-- Bảng `audit_log`: `id, ts_utc, username, role, source_ip, device_id, command, status (ALLOWED/DENIED/ERROR/LOGIN_OK/LOGIN_FAIL), device_output (cắt tối đa N KB), prev_hash, hash`.
-- Chặn sửa/xóa bằng **trigger SQLite** `BEFORE UPDATE` và `BEFORE DELETE` → `RAISE(ABORT, 'audit_log is append-only')`.
-- (Điểm cộng) **chuỗi băm**: `hash = sha256(prev_hash + dữ liệu dòng)`; viết endpoint hoặc script `verify_chain` để phát hiện sửa log.
-- Ghi log cả đăng nhập thành công/thất bại và các lệnh bị từ chối, không chỉ lệnh chạy thành công.
-
-### Bảo mật khác
-- JWT HS256, `exp` ngắn (≈30 phút), claim `sub`, `role`; secret từ env (`JWT_SECRET`), không hardcode.
-- Mật khẩu người dùng băm bcrypt. Credential thiết bị từ env/Docker secret/K8s Secret.
-- Nâng cao A (TOTP): `pyotp`, mỗi user có `totp_secret`, endpoint đăng ký (trả secret/QR một lần), login yêu cầu `otp`.
-- Nâng cao B: giới hạn số request/phút theo IP; đếm đăng nhập sai theo tài khoản và IP; sai ≥ 5 lần → khóa 15 phút (HTTP 423), ghi audit.
+- Thư viện: `paramiko` (mặc định SSHv2) + `cryptography` sinh/tải RSA 2048-bit host key tại `src/fake_ios/ssh_host_rsa_key`.
+- Tài khoản hardcode trong file: `viewer` (priv 1), `operator` (priv 5), `admin` (priv 15) với mật khẩu `viewer123`/`operator123`/`admin123`.
+- Hỗ trợ `terminal length ...`, `terminal width ...`, `exit`, `quit`, Backspace (`\x08`/`\x7f`), Ctrl+C (`\x03`).
+- Tự thực thi phân quyền độc lập lớp 2:
+  - `show privilege` → tất cả (`Current privilege level is {priv}`)
+  - `show version`, `show ip interface brief` → tất cả (priv ≥ 1)
+  - `show ip route`, `show interfaces` → priv ≥ 5 (thấp hơn trả `% Invalid input detected at '^' marker.`)
+  - `show running-config` → priv ≥ 15 (thay `hostname Router` thành `hostname {actual_hostname}`)
+  - Lệnh lạ → `% Invalid input detected at '^' marker.`
+- **Điểm cần nói rõ là mô phỏng trong báo cáo:**
+  - Giao diện giả lập: `GigabitEthernet0/0` (`192.168.1.1/24`), `GigabitEthernet0/1` (`10.0.0.1/24`), `GigabitEthernet0/2-3` (`unassigned`, admin down). Bảng định tuyến chỉ có route `C` và `L` (**không có** OSPF/RIP/Static/Loopback0).
+  - R1, R2, R3 dùng **chung** dữ liệu output (chỉ khác hostname trong `show running-config`; `show version` vẫn ghi `Router uptime`).
+  - Trong `SHOW_RUNNING_CONFIG` ghi `no aaa new-model`, `no service password-encryption`, và hash mật khẩu minh họa `$1$mERr$...`.
 
 ---
 
-## 5. Cấu trúc repo
+## 9. Kết Quả Kiểm Thử & Tình Trạng Git Thực Tế
 
-```
-chuyende3/
-├─ docs/            # đề cương, thiết kế, báo cáo, ảnh chụp, log kiểm thử
-├─ src/
-│  ├─ api/          # FastAPI app (main.py, auth.py, rbac.py, whitelist.py, device.py, audit.py, models.py)
-│  ├─ fake_ios/     # SSH server giả lập IOS (paramiko)
-│  └─ tests/        # pytest
-├─ deploy/          # docker-compose.yml, Dockerfile, k8s/ manifests
-├─ configs/         # cấu hình router mẫu, .env.example
-├─ scripts/         # smoke test, demo_curl.sh / demo.ps1, seed_users.py
-├─ .gitignore       # .env, .venv, *.db, __pycache__
-├─ requirements.txt
-└─ README.md        # cách chạy trong 5 lệnh
-```
+### 9.1. Kiểm thử tự động `pytest` (Đã chạy xác nhận ngày 2026-12-21)
+- Lệnh: `.\.venv\Scripts\pytest -v src/tests/`
+- Môi trường: Python `3.12.4`, pytest `9.2.0` (Windows).
+- Kết quả: **`33 passed in 32.66s`** (100% pass):
+  - `src/tests/test_advanced_security.py` — **4 passed** (`T11`, `T12` account lockout, `T12` login rate limit, `T12` global rate limit).
+  - `src/tests/test_api_core.py` — **22 passed** (`T1`, `T2`, `/me` & `/commands/allowed`, `T3`, `T4`, `T5` với **11 payload injection parametrized** + 1 lệnh lạ `reload`, `T6`, `T7`, `T10`, unknown device `404`, device failure `502`/`504`).
+  - `src/tests/test_audit.py` — **4 passed** (`T8` visibility RBAC, `T9` triggers UPDATE/DELETE, hash chain verify & RBAC, tampered hash detection).
+  - `src/tests/test_fake_ios.py` — **3 passed** (kết nối Netmiko trực tiếp viewer/operator/admin).
 
----
+### 9.2. Script kiểm thử tích hợp `scripts/demo.ps1` & `scripts/demo-k8s.ps1`
+- `demo.ps1` có **14 kiểm tra** (`T1`, `T2.1`, `T2.2`, `T2.3`, `T3`, `T4`, `T5` [5 payloads], `T6`, `T7`, `T8`, `T9`, `T10` [chỉ sai chữ ký], `T11` [setup→verify→thiếu OTP→sai OTP→đúng OTP→disable], `T12` [khóa TK 423 + reset qua `docker compose restart api` hoặc `kubectl rollout restart deployment/netsec-api -n netsec`]).
+- *Lưu ý:* Chưa chạy lại trực tiếp trên container/cluster trong phiên 2026-12-21 (cần Docker Compose/K8s đang chạy). `demo.ps1` vẫn chưa kiểm tra `HTTP 429` (rate limit) và token hết hạn (T10) như `pytest`.
 
-## 6. Kịch bản kiểm thử và demo (dùng cho giữa kỳ và cuối kỳ)
-
-| # | Kịch bản | Kết quả mong đợi |
-|---|---|---|
-| T1 | `docker compose up` rồi `/health` | 200 OK |
-| T2 | Login đúng/sai mật khẩu | 200 + JWT / 401, cả hai có audit |
-| T3 | Viewer chạy `show version` | 200, có output |
-| T4 | Viewer chạy `show running-config` | 403, audit `DENIED` |
-| T5 | Chèn lệnh: `show version; reload`, `show version\nreload`, `show version | include x` | 403/422, audit `DENIED`, router không nhận |
-| T6 | Operator chạy `show ip route` | 200 |
-| T7 | Admin chạy `show running-config` | 200 |
-| T8 | `GET /audit/logs` bằng Admin | thấy đủ T2-T7 |
-| T9 | Cố `UPDATE`/`DELETE` bảng `audit_log` | bị trigger chặn |
-| T10 | Token hết hạn/sai chữ ký | 401 |
-| T11 *(Phase 6)* | Login thiếu/sai OTP | 401 |
-| T12 *(Phase 6)* | Sai mật khẩu ≥ 5 lần | 423 khóa tài khoản; vượt rate limit → 429 |
-
-Tự động hóa bằng `pytest` (`src/tests/`) và một script demo (`scripts/demo.ps1` hoặc `demo_curl.sh`) chạy lại T1-T10 theo thứ tự để dùng khi demo.
+### 9.3. Lịch sử Git
+- **17 commits** từ `2026-11-12` đến `2026-11-18`, branch `main` đồng bộ `origin/main`.
+- Tất cả 17 commits đều thuộc **1 tài khoản duy nhất:** `ngthanhh-a11a`.
+- **3 file đang ở trạng thái Untracked:**
+  - `docs/ke-hoach-phan-cong-5-thanh-vien.md`
+  - `docs/mo-hinh-trien-khai-hoat-dong.md`
+  - `docs/mo-hinh-trien-khai.drawio`
 
 ---
 
-## 7. Các giai đoạn (Phase)
+## 10. Đánh Giá Việc Đang Bỏ Dở, Lỗi & Rủi Ro Bảo Mật (Cần Làm / Cần Nêu Trong Báo Cáo)
 
-> Ký hiệu: 🤖 = agent làm được · 👤 = người dùng làm, agent hướng dẫn (dùng khối HUMAN TASK ở mục 0.3)
+### 10.1. Việc đang bỏ dở — Ưu tiên CAO (ảnh hưởng trực tiếp điểm báo cáo & bảo vệ)
+1. **Chưa chạy quét bảo mật Phase 8:** `bandit`, `pip-audit`, `trivy` đều **chưa được cài** trên máy và chưa có log/báo cáo quét nào trong `docs/`.
+2. **Chưa có file báo cáo kỹ thuật hoàn chỉnh** (Word/PDF/Markdown theo chương mục chuẩn: đặt vấn đề, phân tích yêu cầu, thiết kế, triển khai, thực nghiệm, phân tích bảo mật & so sánh giải pháp, kết luận).
+3. **Thiếu bằng chứng thực nghiệm lưu trong `docs/`:** Chưa có ảnh chụp/log thực tế của: `docker compose ps`, Swagger UI (T1–T12), chạy `demo.ps1`, chạy `kubectl get pods,svc,pvc -n netsec` & `demo-k8s.ps1`, thử TOTP trên Google/Microsoft Authenticator, Wireshark/tshark bắt gói SSHv2 mã hóa, video demo dự phòng.
+4. **Chưa chốt 3 file `docs/` untracked & mâu thuẫn phạm vi/nhân sự:**
+   - `docs/ke-hoach-phan-cong-5-thanh-vien.md` ghi **"Không bao gồm Kubernetes"** và phân vai 5 người, nhưng Git log chỉ có 1 tài khoản `ngthanhh-a11a` và repo lại có đầy đủ `deploy/k8s/`. Cần quyết định thống nhất (có đưa K8s vào báo cáo hay không; ghi nhận đóng góp trung thực đúng rubric liêm chính học thuật 0.5 điểm).
+5. **Thiếu tài liệu Phase 5:** Chưa có `configs/R1-running-config.txt` (cấu hình Cisco IOS thật đối chiếu) và `docs/simulation-notes.md` (giải trình chi tiết phần mô phỏng vs thật).
+6. **Chưa kiểm chứng thực tế `NetworkPolicy` trên Kubernetes:** Cần xác nhận CNI đang dùng (Calico/Cilium vs kindnet/Docker Desktop) có thực sự chặn truy cập SSH trực tiếp từ pod khác vào router hay không.
 
-### Phase 0: Kiểm tra môi trường (trước mọi thứ)
-- 👤 Cài (Windows 11): Git, VS Code, Python 3.11+, Docker Desktop (WSL2 backend), Wireshark. Bật ảo hóa CPU (VT-x/AMD-V) trong BIOS nếu đang tắt.
-- 🤖 Chạy lệnh kiểm tra và đối chiếu: `git --version`, `python --version`, `docker --version`, `docker run hello-world`.
-- **Hoàn thành khi:** cả 4 lệnh chạy đúng.
-
-### Phase 1: Khung dự án và thiết bị giả lập
-- 🤖 Tạo cấu trúc repo, `.gitignore`, `requirements.txt`, `README.md` khung.
-- 🤖 Viết `fake_ios` (paramiko) theo mục 3 và `scripts/netmiko_smoke.py` (Netmiko `cisco_ios` SSH vào fake_ios, chạy `show version`).
-- 👤 Tạo repo GitHub, mời 4 thành viên, push lần đầu (agent đưa lệnh).
-- **Hoàn thành khi:** smoke test in ra output giả lập của `show version` cho cả 3 tài khoản với prompt đúng.
-
-### Phase 2: API lõi (JWT, vai trò, whitelist, chạy lệnh)
-- 🤖 Làm `/auth/login`, `/me`, `/commands/allowed`, `/devices/{id}/commands`, RBAC theo ma trận, whitelist theo mục 4, kết nối Netmiko theo vai trò.
-- 🤖 Viết pytest cho T2-T7, T10, đặc biệt các payload injection ở T5.
-- **Hoàn thành khi:** pytest xanh; chạy tay qua Swagger UI (`/docs`) được T3-T7.
-
-### Phase 3: Accounting append-only
-- 🤖 Bảng `audit_log` + trigger + chuỗi băm + `/audit/logs` + script `verify_chain`.
-- 🤖 pytest cho T8, T9.
-- **Hoàn thành khi:** mọi hành động (kể cả bị từ chối, login fail) có trong log; UPDATE/DELETE bị chặn.
-
-### Phase 4: Docker Compose và gói demo giữa kỳ ⭐ (mốc giữa kỳ)
-- 🤖 `Dockerfile` (non-root user), `docker-compose.yml` (api + fake_ios + volume cho SQLite), `.env.example`, `scripts/seed_users.py`, `scripts/demo.ps1`.
-- 🤖 Cập nhật README: chạy được từ máy sạch bằng ≤ 5 lệnh.
-- 👤 Chạy thử `docker compose up` trên máy mình và máy một bạn khác; quay **video dự phòng** màn hình demo; soạn slide (agent có thể viết nội dung/outline slide).
-- **Hoàn thành khi:** T1-T10 chạy đúng trong Compose; có video dự phòng; slide 5 trang theo bố cục: đề tài/phân công → kiến trúc → ma trận phân quyền + whitelist → demo → tiến độ/kế hoạch.
-
-### Phase 5: Hoàn thiện Fake IOS (thay cho thiết bị Cisco thật)
-- 🤖 Nâng `fake_ios` lên mức mô phỏng sát IOS: 3 user priv 1/5/15; prompt `>` và `#`; lệnh `show privilege`; **thiết bị tự từ chối lệnh vượt level** (trả `% Invalid input detected at '^' marker.`) độc lập với API; chỉ chấp nhận SSH v2 (từ chối Telnet/SSH v1); banner và hostname; `show running-config` có nội dung giống IOS thật.
-- 🤖 Chạy 2-3 container thiết bị (R1, R2, R3) để API có nhiều `device_id`; thông tin từng thiết bị nằm trong env/file cấu hình, không hardcode.
-- 🤖 Tạo `configs/R1-running-config.txt`: cấu hình Cisco IOS thật tương đương (mục 3) để đối chiếu trong báo cáo, và `docs/simulation-notes.md` nêu rõ phần nào được mô phỏng, phần nào khác thiết bị thật.
-- 🤖 Test chứng minh phòng thủ 2 lớp: dùng Netmiko kết nối **thẳng** vào fake_ios (bỏ qua API) bằng user `viewer` chạy `show running-config` thì bị thiết bị từ chối.
-- 👤 (Tùy chọn) Chụp Wireshark/tshark cho thấy phiên SSH đã mã hóa, để làm bằng chứng trong báo cáo.
-- **Hoàn thành khi:** T3-T7 đạt với nhiều thiết bị; test truy cập trực tiếp ở trên đạt; có `docs/simulation-notes.md`.
-
-### Phase 5 (TÙY CHỌN, chỉ làm nếu sau này có image Cisco): chuyển sang thiết bị thật
-- 👤 Lấy image Cisco IOL/vIOS (xin giảng viên/khoa), cài GNS3 hoặc EVE-NG, dựng topo R1 + máy chạy API, đặt IP.
-- 🤖 Đưa cấu hình mẫu mục 3 (kiểm lại cú pháp), hướng dẫn kiểm tra `show privilege`, SSH v2.
-- 🤖 Đổi cấu hình thiết bị trong `.env` sang router thật, chạy lại T3-T7.
-- 👤 Chụp màn hình/Wireshark chứng minh SSH v2 (mã hóa) thay vì Telnet.
-- **Hoàn thành khi:** viewer thật sự bị thiết bị từ chối lệnh L5/L15 (phòng thủ 2 lớp), có ảnh chụp làm bằng chứng cho báo cáo.
-
-### Phase 6: Nâng cao A + B
-- 🤖 TOTP (pyotp), rate limit, khóa tài khoản theo mục 4. pytest cho T11, T12.
-- 👤 Thử TOTP bằng ứng dụng Authenticator trên điện thoại.
-- **Hoàn thành khi:** T11, T12 đạt.
-
-### Phase 7: Kubernetes
-- 🤖 Manifest trong `deploy/k8s/`: Namespace, Deployment, Service, Secret (credential thiết bị, JWT secret), PVC cho SQLite.
-- 👤 Cài `kind` hoặc `minikube`, chạy `kubectl apply`, chụp kết quả.
-- **Hoàn thành khi:** pod `Running`, T1-T10 chạy qua `kubectl port-forward`.
-
-### Phase 8: Bảo mật, kiểm thử toàn diện, báo cáo
-- 🤖 Chạy `bandit`, `pip-audit`, quét image bằng **Trivy**; sửa lỗi mức CRITICAL/HIGH; gom log vào `docs/`.
-- 🤖 Dựng khung báo cáo (phân tích yêu cầu, kiến trúc, triển khai, kiểm thử, phân tích bảo mật, so sánh giải pháp, hạn chế/hướng phát triển).
-- 👤 Viết phần nhận xét cá nhân, chụp ảnh minh họa, kiểm tra liêm chính học thuật (trích dẫn nguồn).
-- **Hoàn thành khi:** báo cáo đủ chương, kèm bằng chứng thực nghiệm.
-
-### Phase 9: Chốt nộp và thuyết trình
-- 🤖 Rà soát repo (README, `.env.example`, không lộ secret), viết kịch bản demo từng phút.
-- 👤 Tập thuyết trình, phân công người nói/người thao tác, nộp sản phẩm.
+### 10.2. Lỗi kỹ thuật & Vấn đề bảo mật thật phát hiện trong code/deploy
+| Mức độ | Vị trí | Mô tả ngắn gọn | Trạng thái / Khuyến nghị |
+|:---:|---|---|---|
+| **Cao** | `deploy/k8s/01-secret.yaml` | `JWT_SECRET` và mật khẩu dạng plaintext `stringData` đã được commit lên Git. | **Còn mở.** Ghi rõ chỉ là dữ liệu lab demo; production phải dùng Sealed Secrets / External Secrets / `kubectl create secret` ngoài Git. |
+| ~~Cao~~ | `.dockerignore` + `Dockerfile.fake_ios` | Private key `src/fake_ios/ssh_host_rsa_key` local bị `COPY` vào Docker image. | **Đã sửa (2026-12-21):** Đã loại trừ `.env`, `*.pem`, `*.key`, `src/fake_ios/ssh_host_rsa_key*` trong `.dockerignore`. *(Cần rebuild image `fake_ios` để áp dụng).* |
+| ~~Trung bình~~ | `scripts/demo.ps1` & `demo-k8s.ps1` | T12 không reset IP lockout trong RAM và gọi cứng `docker compose exec` khi chạy cho K8s. | **Đã sửa (2026-12-21):** Thêm `-Mode auto/docker/k8s/none`, helper `Reset-ApiLockoutState` restart pod/container, thêm kiểm tra sai OTP ở T11, gỡ dead code `$pyExec`. |
+| **Trung bình** | `src/fake_ios/server.py` | Mật khẩu 3 user hardcode (`viewer123`, ...), không đọc từ env `DEVICE_PASS_*` → đổi mật khẩu trong `.env`/Secret thì API mất kết nối SSH. | **Còn mở.** Đọc mật khẩu từ biến môi trường (có fallback dev) hoặc ghi chú rõ trong báo cáo. |
+| **Trung bình** | `src/api/main.py` | `CORSMiddleware` bật `allow_origins=["*"]` kèm `allow_credentials=True`. | **Còn mở.** Giới hạn `allow_origins` cụ thể hoặc đặt `allow_credentials=False`. |
+| **Trung bình** | `src/api/main.py` (`lifespan`) | Luôn gọi `seed_users()` với `ON CONFLICT ... DO UPDATE SET password_hash=..., failed_logins=0, locked_until=NULL` → mỗi lần restart API sẽ ghi đè mật khẩu về env và tự mở khóa tài khoản đang bị khóa; trên K8s cũng chạy thừa 1 lần sau `init-seed-db`. | **Còn mở.** Chỉ seed khi chưa tồn tại (`DO NOTHING`) hoặc tách biến cờ reset để demo. |
+| **Thấp–TB** | `src/api/rate_limiter.py` | Lưu in-memory (mất state khi restart, không scale multi-replica); không dọn key IP cũ định kỳ; `get_client_ip()` chỉ đọc `request.client.host` (chưa xử lý `X-Forwarded-For` khi sau proxy/Ingress). | **Còn mở.** Ghi vào mục Hạn chế & Hướng phát triển (dùng Redis). |
+| **Thấp–TB** | `src/api/database.py` & `auth.py` | `totp_secret` lưu plaintext trong SQLite; chưa có HTTPS/TLS; JWT stateless chưa có revoke/blacklist/refresh token; `record_audit` chỉ dùng `threading.Lock` (chỉ an toàn với 1 worker). | **Còn mở.** Ghi rõ trong mục Phân tích bảo mật / Hạn chế / Hướng phát triển. |
+| **Thấp** | `src/api/config.py` | `validate_production_secrets()` chưa bắt buộc `DEVICE_PASS_*` khi `ENVIRONMENT=production`. `DEVICE_R1_HOST/PORT` dùng fallback `!= "127.0.0.1"` / `!= 2222` dễ gây nhầm (`test_api_core.py` dựa vào điều kiện ngầm này). | **Còn mở.** Bổ sung validate production và tách rõ fallback. |
+| **Thấp** | `src/api/main.py` | `GET /health` không kiểm tra kết nối R1/R2/R3; `GET /audit/logs` trả `total=len(logs)` (số dòng của trang, không phải `COUNT(*)` toàn bảng); `GET /audit/logs` và `POST /audit/verify` không tự ghi log kiểm toán khi có người truy cập log. | **Còn mở.** Sửa hoặc mô tả đúng thực tế trong báo cáo. |
+| ~~Thấp~~ | `requirements.txt` & `pytest.ini` | Thừa `slowapi`, `passlib[bcrypt]`, `python-multipart`, `pytest-asyncio`; thiếu `python-dotenv` tường minh. | **Đã sửa (2026-12-21):** Đã gỡ 4 gói thừa và option `asyncio_default_fixture_loop_scope`, bổ sung `python-dotenv>=1.0.0`. |
+| **Thấp** | `src/tests/` | Chưa có test tự động kiểm chứng `r2`, `r3` tách biệt cổng/hostname (`conftest.py` trỏ R1/R2/R3 về cùng `127.0.0.1:2222`). | **Còn mở.** Bổ sung nếu muốn chứng minh đa thiết bị bằng pytest. |
+| **Thấp** | `src/api/main.py` | Timing side-channel nhỏ ở `/auth/login`: user không tồn tại không chạy bcrypt so với user tồn tại có chạy bcrypt. | **Còn mở.** Ghi chú hướng cải tiến (dummy hash verify). |
 
 ---
 
-## 8. Danh sách việc agent KHÔNG tự làm (người dùng làm, agent hướng dẫn)
+## 11. Lịch Sử Đồng Bộ Tài Liệu (Đã Khắc Phục Ngày 2026-12-21)
 
-- Cài đặt phần mềm lên máy, bật ảo hóa trong BIOS, cài/cấu hình GNS3/EVE-NG (giao diện đồ họa).
-- Lấy image Cisco (bản quyền), nhập vào GNS3/EVE-NG.
-- Chụp Wireshark, chụp màn hình, quay video demo.
-- Tạo tài khoản/repo GitHub, mời thành viên, push (nếu agent không có quyền).
-- Thử TOTP bằng điện thoại.
-- Họp nhóm, phân công, nộp đề cương/báo cáo/sản phẩm, thuyết trình.
-- Viết nhận xét và đóng góp cá nhân của từng thành viên (Git log và phần liêm chính học thuật).
-
----
-
-## 9. Checklist demo giữa kỳ (10 phút)
-
-- [ ] `docker compose up` chạy một lệnh, không lỗi.
-- [ ] Swagger UI mở được, login lấy JWT.
-- [ ] Viewer: lệnh hợp lệ chạy được, lệnh Admin bị 403.
-- [ ] Lệnh chèn (`; reload`) bị chặn.
-- [ ] Admin chạy `show running-config` được.
-- [ ] `/audit/logs` hiển thị đầy đủ vết trên.
-- [ ] Có video dự phòng, lab/Compose đã bật sẵn trước giờ trình bày.
-- [ ] Mỗi thành viên đều có commit; phân công người nói/thao tác/trả lời.
+Toàn bộ các điểm lệch kỹ thuật giữa mã nguồn và tài liệu cũ đã được sửa đồng bộ trong các file sau:
+- `README.md`: Bỏ `deploy/docker-compose.yml`, cập nhật cây `docs/`, sửa mô tả `/health`, TOTP `401` chống lộ 2FA, `LOGIN_FAIL` / `ACCOUNT_LOCKED`, bổ sung khóa tầng IP, cập nhật T10–T12.
+- `docs/phase6-security-hardening.md`: Sửa thông báo TOTP, `status: LOGIN_FAIL`, bổ sung IP lockout (`check_ip_lockout`), `valid_window=1`, `Retry-After`, exact-match whitelist, tên biến `_requests`/`_ip_failed_logins`.
+- `docs/phase7-kubernetes.md`: Bổ sung cảnh báo `01-secret.yaml` plaintext, điều kiện CNI cho `NetworkPolicy`, phân giải tên ngắn CoreDNS, cơ chế `-Mode k8s` của `demo-k8s.ps1`.
+- `docs/slides-thuyet-trinh.md`: Sửa tên trigger `trg_audit_log_no_update`/`trg_audit_log_no_delete`, số lượng payload T5 (`11` + `1` lệnh lạ), mô tả `/health` và TOTP `401`.
+- `docs/kich-ban-demo-thao-tac-tay.md`: Sửa lời dẫn `/health`, trường JSON `hash` (thay `record_hash`), lệnh `docker compose` (v2).
+- `docs/ke-hoach-phan-cong-5-thanh-vien.md`: Sửa JWT `30` phút, SSH user `viewer`/`operator`/`admin`, exact-match whitelist + `FORBIDDEN_CHARS`, tên trigger đúng, bổ sung lưu ý về `deploy/k8s/` và `git log`.
+- `docs/mo-hinh-trien-khai-hoat-dong.md` & `docs/mo-hinh-trien-khai.drawio`: Sửa SSH user, exact-match whitelist, ghi audit cho cả `422`, làm rõ 5 lệnh chỉ đọc, giao diện `Gi0/0..0/3`, route `C/L`, ghi chú khác biệt cô lập Docker Compose vs Kubernetes `NetworkPolicy`.
 
 ---
 
-## 10. Báo cáo của agent sau mỗi Phase (định dạng)
+## 12. Gợi Ý Dàn Ý Báo Cáo Chuyên Đề & Các Bảng So Sánh Cho AI
 
-```
-## Phase X: <tên>
-- Đã làm: ...
-- Chạy kiểm chứng: <lệnh> → <kết quả thật>
-- Chưa kiểm chứng/rủi ro: ...
-- Cần người dùng làm: ... (nếu có, kèm khối HUMAN TASK)
-- Câu hỏi cần xác nhận trước khi sang Phase tiếp: ...
-```
+Khi được yêu cầu viết báo cáo đầy đủ, AI nên bám sát cấu trúc chuẩn sau:
+1. **Chương 1 — Mở đầu:** Bối cảnh rủi ro SSH thủ công, lý do chọn đề tài, mục tiêu, phạm vi (ghi rõ dùng Fake IOS mô phỏng + 5 lệnh read-only), cấu trúc báo cáo.
+2. **Chương 2 — Cơ sở lý thuyết & Phân tích yêu cầu:** AAA, JEA / Least Privilege, RBAC, Command Injection, JWT (HS256), bcrypt, TOTP (RFC 6238), Rate Limiting & Lockout, Hash Chain SHA-256, Docker/Kubernetes Zero-Trust; bảng yêu cầu chức năng/phi chức năng; mô hình đe dọa STRIDE.
+3. **Chương 3 — Thiết kế kiến trúc hệ thống:** Sơ đồ triển khai Docker Compose (`172.20.0.0/24`) & Kubernetes (`netsec`), luồng xử lý sequence 6 bước, ma trận RBAC/JEA 2 lớp, thiết kế schema SQLite & trigger + công thức SHA-256, thiết kế API & mã phản hồi HTTP.
+4. **Chương 4 — Triển khai hệ thống:** Giải thích từng module (`src/api/`, `src/fake_ios/`, `scripts/`, `deploy/`), Dockerfile non-root, Kubernetes manifest (đặc biệt giải pháp `replicas: 1` + `Recreate` + PVC `ReadWriteOnce` cho SQLite WAL, `initContainers`, `NetworkPolicy`).
+5. **Chương 5 — Kiểm thử & Đánh giá thực nghiệm:** Bảng kết quả `pytest` (`33/33 passed in 32.66s`), kịch bản `demo.ps1` (14 mục T1–T12), vị trí chèn ảnh chụp/log thực tế & hướng dẫn bổ sung `bandit`/`pip-audit`/`Trivy`/Wireshark.
+6. **Chương 6 — Phân tích bảo mật, So sánh giải pháp & Hạn chế:**
+   - So sánh **API Gateway + Whitelist** vs **SSH trực tiếp**.
+   - So sánh **JWT (stateless)** vs **Server-side Session**.
+   - So sánh **TOTP (RFC 6238)** vs **RADIUS / TACACS+**.
+   - So sánh **Exact-match Whitelist** vs **Regex / Blacklist**.
+   - So sánh **SQLite WAL + Trigger + Hash Chain** vs **PostgreSQL / SIEM tập trung**.
+   - So sánh **Docker Compose** vs **Kubernetes (k3s/kind/Docker Desktop K8s)**.
+   - So sánh **Fake IOS (Paramiko)** vs **Cisco IOS thật / GNS3 / EVE-NG**.
+   - Tổng hợp trung thực các lỗ hổng/hạn chế ở Mục 10.2 (rò rỉ `ssh_host_rsa_key` vào image, `01-secret.yaml`, HTTP chưa TLS, in-memory rate limit, 1-worker SQLite lock, v.v.).
+7. **Chương 7 — Kết luận & Hướng phát triển:** Tóm tắt kết quả đạt được (đủ bắt buộc + 2 nâng cao + Docker + K8s manifests), hướng mở rộng (Cisco thật, HTTPS/mTLS, Redis, PostgreSQL/SIEM, TACACS+/RADIUS, Sealed Secrets, lệnh cấu hình có quy trình phê duyệt 4 mắt).
+8. **Phụ lục:** Bảng biến môi trường `.env.example`, hướng dẫn chạy nhanh 5 lệnh, kịch bản demo, phân công & liêm chính học thuật (ghi trung thực dựa trên Git log).

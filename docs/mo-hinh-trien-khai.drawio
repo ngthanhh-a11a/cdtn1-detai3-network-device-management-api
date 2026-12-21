@@ -1,0 +1,156 @@
+<mxfile host="app.diagrams.net" modified="2026-11-18T07:15:00.000Z" agent="Antigravity" version="24.0.0">
+  <diagram id="mo-hinh-trien-khai-gon" name="Mo Hinh Trien Khai Toi Gian">
+    <mxGraphModel dx="1200" dy="750" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- TIÊU ĐỀ -->
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px; color:#1a365d;&quot;&gt;MÔ HÌNH TRIỂN KHAI &amp;amp; VẬN HÀNH HỆ THỐNG API QUẢN TRỊ MẠNG&lt;/b&gt;" style="rounded=1;fillColor=#ebf8ff;strokeColor=#3182ce;strokeWidth=1.5;align=center;verticalAlign=middle;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1120" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- KHỐI 1: MÁY CHỦ HOST / CLIENT -->
+        <mxCell id="zone_host" value="&lt;b style=&quot;font-size:13px; color:#2b6cb0;&quot;&gt;MÁY CHỦ HOST / CLIENT&lt;/b&gt;" style="swimlane;startSize=25;rounded=1;fillColor=#f7fafc;strokeColor=#718096;strokeWidth=1.5;align=center;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="85" width="220" height="565" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_browser" value="&lt;b&gt;Trình duyệt Web&lt;/b&gt;&lt;br/&gt;Swagger UI (:8000/docs)" style="rounded=1;fillColor=#ffffff;strokeColor=#3182ce;strokeWidth=1.5;align=center;verticalAlign=middle;html=1;" vertex="1" parent="zone_host">
+          <mxGeometry x="20" y="55" width="180" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_cli" value="&lt;b&gt;PowerShell Script&lt;/b&gt;&lt;br/&gt;Kiểm thử tự động (demo.ps1)" style="rounded=1;fillColor=#ffffff;strokeColor=#3182ce;strokeWidth=1.5;align=center;verticalAlign=middle;html=1;" vertex="1" parent="zone_host">
+          <mxGeometry x="20" y="145" width="180" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_2fa" value="&lt;b&gt;App Authenticator&lt;/b&gt;&lt;br/&gt;Mã TOTP 2FA (RFC 6238)" style="rounded=1;fillColor=#ffffff;strokeColor=#dd6b20;strokeWidth=1.5;align=center;verticalAlign=middle;html=1;" vertex="1" parent="zone_host">
+          <mxGeometry x="20" y="235" width="180" height="65" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_block" value="&lt;b style=&quot;color:#e53e3e;&quot;&gt;SSH Trực tiếp&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;color:#c53030; font-size:11px;&quot;&gt;❌ BỊ CHẶN HOÀN TOÀN&lt;br/&gt;Không mở Port 22 ra Host&lt;/span&gt;" style="rounded=1;fillColor=#fff5f5;strokeColor=#e53e3e;strokeWidth=1.5;strokeDashed=1;align=center;verticalAlign=middle;html=1;" vertex="1" parent="zone_host">
+          <mxGeometry x="20" y="445" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- KHỐI 2: DOCKER ISOLATED NETWORK -->
+        <mxCell id="zone_docker" value="&lt;b style=&quot;font-size:13px; color:#22543d;&quot;&gt;MẠNG NỘI BỘ DOCKER (net_management: 172.20.0.0/24 - ZERO TRUST)&lt;/b&gt;" style="swimlane;startSize=25;rounded=1;fillColor=#f0fff4;strokeColor=#38a169;strokeWidth=2;align=center;html=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="85" width="860" height="565" as="geometry" />
+        </mxCell>
+
+        <!-- API GATEWAY -->
+        <mxCell id="gw" value="&lt;b style=&quot;font-size:13px; color:#1a365d;&quot;&gt;API GATEWAY (FastAPI)&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;color:#4a5568; font-size:11px;&quot;&gt;IP: 172.20.0.10 | Exposed: 8000:8000&lt;/span&gt;" style="swimlane;startSize=30;rounded=1;fillColor=#ebf8ff;strokeColor=#3182ce;strokeWidth=2;align=center;html=1;" vertex="1" parent="zone_docker">
+          <mxGeometry x="30" y="45" width="260" height="305" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gw_m1" value="1. Rate Limit (120 req/m) &amp;amp; IP Lockout" style="rounded=1;fillColor=#ffffff;strokeColor=#4299e1;fontSize=11;align=center;html=1;" vertex="1" parent="gw">
+          <mxGeometry x="15" y="45" width="230" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gw_m2" value="2. Xác thực JWT &amp;amp; TOTP 2FA (RFC 6238)" style="rounded=1;fillColor=#ffffff;strokeColor=#4299e1;fontSize=11;align=center;html=1;" vertex="1" parent="gw">
+          <mxGeometry x="15" y="98" width="230" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gw_m3" value="3. Chống Command Injection (Whitelist)" style="rounded=1;fillColor=#fff5f5;strokeColor=#e53e3e;fontSize=11;fontColor=#c53030;align=center;html=1;" vertex="1" parent="gw">
+          <mxGeometry x="15" y="150" width="230" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gw_m4" value="4. Phân quyền JEA (Priv 1, 5, 15)" style="rounded=1;fillColor=#ffffff;strokeColor=#4299e1;fontSize=11;align=center;html=1;" vertex="1" parent="gw">
+          <mxGeometry x="15" y="202" width="230" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="gw_m5" value="5. Netmiko SSH Driver &amp;amp; Audit Logger" style="rounded=1;fillColor=#ffffff;strokeColor=#38a169;fontSize=11;fontColor=#22543d;align=center;html=1;" vertex="1" parent="gw">
+          <mxGeometry x="15" y="254" width="230" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- DATABASE -->
+        <mxCell id="db" value="&lt;b style=&quot;color:#744210;&quot;&gt;SQLite Database (audit.db)&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;color:#4a5568; font-size:11px;&quot;&gt;Named Volume: net_mgmt_sqlite_data&lt;br/&gt;• Bảng users (Bcrypt, Lockout, TOTP)&lt;br/&gt;• Bảng audit_log (SHA-256 Hash Chain)&lt;br/&gt;• Trigger cấm UPDATE / DELETE&lt;/span&gt;" style="rounded=1;fillColor=#fefcbf;strokeColor=#d69e2e;strokeWidth=1.5;align=center;verticalAlign=middle;html=1;" vertex="1" parent="zone_docker">
+          <mxGeometry x="30" y="390" width="260" height="145" as="geometry" />
+        </mxCell>
+
+        <!-- ROUTER CLUSTER -->
+        <mxCell id="routers" value="&lt;b style=&quot;font-size:13px; color:#2d3748;&quot;&gt;CỤM ROUTER CISCO NỘI BỘ (Chỉ SSH Port 22)&lt;/b&gt;" style="swimlane;startSize=25;rounded=1;fillColor=#edf2f7;strokeColor=#718096;strokeWidth=1.5;align=center;html=1;" vertex="1" parent="zone_docker">
+          <mxGeometry x="370" y="45" width="460" height="490" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r1" value="&lt;b style=&quot;color:#2b6cb0; font-size:13px;&quot;&gt;ROUTER R1&lt;/b&gt; (172.20.0.11:22)&lt;br/&gt;&lt;span style=&quot;color:#4a5568; font-size:11px;&quot;&gt;• Cisco IOSv Emulator | Gi0/0, Gi0/1, Gi0/2, Gi0/3&lt;br/&gt;• viewer (Priv 1) | operator (Priv 5) | admin (Priv 15)&lt;/span&gt;" style="rounded=1;fillColor=#ffffff;strokeColor=#4a5568;strokeWidth=1.5;align=left;spacingLeft=15;verticalAlign=middle;html=1;" vertex="1" parent="routers">
+          <mxGeometry x="25" y="45" width="410" height="85" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r2" value="&lt;b style=&quot;color:#2b6cb0; font-size:13px;&quot;&gt;ROUTER R2&lt;/b&gt; (172.20.0.12:22)&lt;br/&gt;&lt;span style=&quot;color:#4a5568; font-size:11px;&quot;&gt;• Route Connected/Local (C/L) - show ip route&lt;br/&gt;• viewer (Priv 1) | operator (Priv 5) | admin (Priv 15)&lt;/span&gt;" style="rounded=1;fillColor=#ffffff;strokeColor=#4a5568;strokeWidth=1.5;align=left;spacingLeft=15;verticalAlign=middle;html=1;" vertex="1" parent="routers">
+          <mxGeometry x="25" y="160" width="410" height="85" as="geometry" />
+        </mxCell>
+
+        <mxCell id="r3" value="&lt;b style=&quot;color:#2b6cb0; font-size:13px;&quot;&gt;ROUTER R3&lt;/b&gt; (172.20.0.13:22)&lt;br/&gt;&lt;span style=&quot;color:#4a5568; font-size:11px;&quot;&gt;• show running-config (Chỉ đọc - Priv 15)&lt;br/&gt;• viewer (Priv 1) | operator (Priv 5) | admin (Priv 15)&lt;/span&gt;" style="rounded=1;fillColor=#ffffff;strokeColor=#4a5568;strokeWidth=1.5;align=left;spacingLeft=15;verticalAlign=middle;html=1;" vertex="1" parent="routers">
+          <mxGeometry x="25" y="275" width="410" height="85" as="geometry" />
+        </mxCell>
+
+        <mxCell id="router_policy" value="&lt;b style=&quot;color:#22543d; font-size:11px;&quot;&gt;CÔ LẬP MẠNG NỘI BỘ:&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;color:#276749; font-size:11px;&quot;&gt;Docker Compose: Router không mở port 22 ra Host (chỉ truy cập trong net_management).&lt;br/&gt;Kubernetes: NetworkPolicy chỉ cho phép pod app=netsec-api vào TCP 22 (cần CNI hỗ trợ).&lt;/span&gt;" style="rounded=1;fillColor=#e6fffa;strokeColor=#319795;strokeWidth=1;align=center;verticalAlign=middle;html=1;" vertex="1" parent="routers">
+          <mxGeometry x="25" y="390" width="410" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- KẾT NỐI (MŨI TÊN RÕ RÀNG, KHÔNG ĐÈ CHỮ) -->
+        <!-- HTTP Client -> API Gateway -->
+        <mxCell id="arr_client" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#3182ce;strokeWidth=2.5;exitX=1;exitY=0.5;entryX=0;entryY=0.35;" edge="1" parent="1" source="c_browser" target="gw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_client" value="HTTP REST (:8000)" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#2b6cb0;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_client">
+          <mxGeometry x="-0.1" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Gateway -> Database -->
+        <mxCell id="arr_db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#d69e2e;strokeWidth=2;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="zone_docker" source="gw" target="db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_db" value="Ghi nhật ký SHA-256 Hash Chain" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#744210;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_db">
+          <mxGeometry x="-0.1" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Gateway -> Router R1 -->
+        <mxCell id="arr_r1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4a5568;strokeWidth=2;exitX=1;exitY=0.3;entryX=0;entryY=0.5;" edge="1" parent="zone_docker" source="gw" target="r1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_r1" value="SSHv2 (TCP 22)" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#4a5568;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_r1">
+          <mxGeometry x="-0.2" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Gateway -> Router R2 -->
+        <mxCell id="arr_r2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4a5568;strokeWidth=2;exitX=1;exitY=0.55;entryX=0;entryY=0.5;" edge="1" parent="zone_docker" source="gw" target="r2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_r2" value="SSHv2 (TCP 22)" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#4a5568;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_r2">
+          <mxGeometry x="-0.2" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Gateway -> Router R3 -->
+        <mxCell id="arr_r3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#4a5568;strokeWidth=2;exitX=1;exitY=0.8;entryX=0;entryY=0.5;" edge="1" parent="zone_docker" source="gw" target="r3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lbl_r3" value="SSHv2 (TCP 22)" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#4a5568;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_r3">
+          <mxGeometry x="-0.2" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Blocked SSH line running below -->
+        <mxCell id="arr_block" style="edgeStyle=orthogonalEdgeStyle;rounded=1;strokeColor=#e53e3e;strokeWidth=2;strokeDashed=1;exitX=1;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_block" target="routers">
+          <mxGeometry relative="1" as="geometry">
+            <Array points="280 575; 280 620; 895 620" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lbl_block" value="❌ Chặn kết nối SSH trực tiếp từ ngoài Host" style="edgeLabel;html=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#c53030;backgroundColor=#ffffff;" vertex="1" connectable="0" parent="arr_block">
+          <mxGeometry x="0.1" y="0" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

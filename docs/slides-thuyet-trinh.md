@@ -45,7 +45,7 @@
 
 ### Slide 4: Accounting Bất Biến & Chuỗi Băm Mật Mã SHA-256
 - **Append-Only SQLite Triggers**:
-  - Hai trigger `prevent_audit_update` và `prevent_audit_delete` cấm vĩnh viễn mọi hành vi sửa/xóa log tại tầng cơ sở dữ liệu.
+  - Hai trigger `trg_audit_log_no_update` và `trg_audit_log_no_delete` cấm vĩnh viễn mọi hành vi sửa/xóa log tại tầng cơ sở dữ liệu.
 - **Chuỗi băm liên kết (Cryptographic Hash Chain)**:
   - Mỗi bản ghi liên kết mật mã với bản ghi liền trước thông qua `prev_hash`:
     $$\text{Hash}_n = \text{SHA-256}(\text{Hash}_{n-1} \parallel \text{Timestamp} \parallel \text{User} \parallel \text{Role} \parallel \text{IP} \parallel \text{Device} \parallel \text{Cmd} \parallel \text{Status} \parallel \text{Output})$$
@@ -57,7 +57,7 @@
 - **1. Xác thực 2 yếu tố TOTP (RFC 6238)**:
   - Thuật toán HMAC-SHA1 6 chữ số, chu kỳ 30 giây, tương thích Google/Microsoft Authenticator.
   - Kích hoạt 2 bước an toàn (Setup $\rightarrow$ Verify trước khi bật flag).
-  - Đăng nhập: Chặn các yêu cầu thiếu mã OTP bằng mã lỗi `HTTP 401 Unauthorized`.
+  - Đăng nhập: Chặn các yêu cầu thiếu hoặc sai mã OTP bằng `HTTP 401 Unauthorized` kèm thông báo chung để chống lộ trạng thái 2FA.
 - **2. Chống dò quét & Khóa tài khoản (Account Lockout)**:
   - Nhập sai mật khẩu hoặc OTP $\ge 5$ lần liên tiếp $\rightarrow$ Tự động khóa tài khoản trong **15 phút**, trả về `HTTP 423 Locked`.
   - Tự động bỏ qua băm Bcrypt khi tài khoản đang bị khóa, triệt tiêu rủi ro CPU Exhaustion DoS.
@@ -81,7 +81,7 @@
 ### Slide 7: Kết Quả Kiểm Thử Toàn Diện & Đánh Giá
 - **Kiểm thử tự động mã nguồn (Pytest)**:
   - Đạt **33/33 tests PASSED** (100% xanh).
-  - Bao phủ: Authentication, RBAC, Whitelist, Command Injection (9 biến thể), SQLite Triggers, Hash Chain Tamper Detection, Fake IOS privilege, TOTP 2FA, Account Lockout, Rate Limiting.
+  - Bao phủ: Authentication, RBAC, Whitelist, Command Injection (11 payload biến thể + 1 lệnh lạ), SQLite Triggers, Hash Chain Tamper Detection, Fake IOS privilege, TOTP 2FA, Account Lockout, Rate Limiting.
 - **Kịch bản nghiệm thu thực tế (`demo.ps1`)**:
   - Đạt **14/14 tests PASSED** (T1 đến T12 chạy thực tế trên container).
 - **So sánh giải pháp**:
@@ -107,10 +107,10 @@
 | Thời gian | Nội dung trình bày | Thao tác trên màn hình / Lệnh thực hiện | Mục tiêu đạt được |
 |---|---|---|---|
 | **Phút 0 - 2** | Giới thiệu đề tài, kiến trúc AAA/JEA và mô hình mạng cô lập | - Trình chiếu Slide 1 & Slide 2.<br>- Mở file `docker-compose.yml` giải thích mạng bridge `172.20.0.0/24` và việc cô lập 3 router. | Hội đồng nắm được bài toán, giải pháp và mô hình mạng an toàn. |
-| **Phút 2 - 3** | Khởi động hệ thống và kiểm tra Swagger UI | - Terminal: `docker compose ps` (Cả 4 container đều `healthy` và `running`).<br>- Mở trình duyệt: `http://localhost:8000/docs`.<br>- Gọi `GET /health` $\rightarrow$ Trả về `HTTP 200` và 3 router sẵn sàng. | Chứng minh hệ thống sẵn sàng và vận hành ổn định trên Docker. |
+| **Phút 2 - 3** | Khởi động hệ thống và kiểm tra Swagger UI | - Terminal: `docker compose ps` (Cả 4 container đều `Up` / `healthy`).<br>- Mở trình duyệt: `http://localhost:8000/docs`.<br>- Gọi `GET /health` $\rightarrow$ Trả về `HTTP 200` (`status: ok`, `version: 1.0.0`). | Chứng minh API Gateway sẵn sàng và cụm 4 container đang chạy ổn định trên Docker. |
 | **Phút 3 - 5** | Demo JEA & Phân quyền 2 lớp (Viewer vs Admin) | - Đăng nhập `viewer` $\rightarrow$ Nhận JWT Token.<br>- Gửi lệnh `show version` trên R1 $\rightarrow$ `HTTP 200` OK.<br>- Dùng token Viewer gửi `show running-config` $\rightarrow$ Nhận `HTTP 403 Forbidden`.<br>- Đổi sang token `admin` gửi lại $\rightarrow$ Nhận cấu hình `HTTP 200`. | Thể hiện cơ chế phân quyền RBAC/JEA hoạt động chuẩn xác theo vai trò. |
 | **Phút 5 - 7** | Demo Chống Command Injection triệt để | - Gửi payload nguy hiểm: `show version; reload` hoặc `show version | include x`.<br>- Hệ thống từ chối ngay lập tức với mã lỗi `HTTP 422 Unprocessable Content`. | Chứng minh bộ lọc Whitelist triệt tiêu hoàn toàn nguy cơ chèn lệnh. |
-| **Phút 7 - 9** | Demo Gia cố bảo mật Phase 6: TOTP 2FA & Khóa tài khoản 5 lần | - Gọi `POST /auth/totp/setup` $\rightarrow$ Nhận secret Base32.<br>- Gọi `POST /auth/totp/verify` kích hoạt 2FA.<br>- Thử đăng nhập không có mã OTP $\rightarrow$ Nhận `HTTP 401` yêu cầu OTP.<br>- Nhập sai mật khẩu liên tiếp 5 lần $\rightarrow$ Nhận mã lỗi `HTTP 423 Locked`. | Điểm nhấn kỹ thuật Phase 6: Bảo vệ tài khoản tối đa trước brute-force. |
+| **Phút 7 - 9** | Demo Gia cố bảo mật Phase 6: TOTP 2FA & Khóa tài khoản 5 lần | - Gọi `POST /auth/totp/setup` $\rightarrow$ Nhận secret Base32.<br>- Gọi `POST /auth/totp/verify` kích hoạt 2FA.<br>- Thử đăng nhập không có mã OTP $\rightarrow$ Nhận `HTTP 401` (thông báo chung chống lộ 2FA).<br>- Nhập sai mật khẩu liên tiếp 5 lần $\rightarrow$ Nhận mã lỗi `HTTP 423 Locked`. | Điểm nhấn kỹ thuật Phase 6: Bảo vệ tài khoản tối đa trước brute-force. |
 | **Phút 9 - 11** | Demo Kiểm toán Append-Only & Toàn vẹn chuỗi băm SHA-256 | - Gọi `GET /audit/logs` bằng tài khoản Admin: Chỉ rõ các vết `LOGIN_FAIL`, `ACCOUNT_LOCKED`, `DENIED`, `ALLOWED`.<br>- Gọi `POST /audit/verify` $\rightarrow$ Phản hồi `is_valid: true`, quét toàn bộ bản ghi toàn vẹn. | Thuyết phục về tính bất biến và khả năng phát hiện sửa đổi dữ liệu. |
 | **Phút 11 - 13** | Demo Triển khai Kubernetes (Phase 7) & NetworkPolicy | - Mở thư mục `deploy/k8s/` giải thích cấu trúc manifests (`00` - `07`).<br>- Trình diễn NetworkPolicy cô lập router SSH và giải pháp `replicas: 1` cho SQLite WAL. | Chứng minh năng lực triển khai Cloud-Native chuẩn đồ án chuyên đề. |
 | **Phút 13 - 15** | Chạy Script Tự động hóa `demo.ps1` & Trả lời câu hỏi | - Terminal: `powershell -ExecutionPolicy Bypass -File scripts/demo.ps1`.<br>- 14 bài test T1 - T12 lần lượt hiện `[PASS]` màu xanh.<br>- Lắng nghe và giải đáp câu hỏi của Hội đồng/Giảng viên. | Chốt buổi bảo vệ đạt loại Xuất sắc. |

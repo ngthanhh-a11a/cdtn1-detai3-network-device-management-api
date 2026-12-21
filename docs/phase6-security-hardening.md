@@ -26,7 +26,7 @@ Trong môi trường quản trị mạng tập trung qua REST API, hạ tầng G
 | **Repudiation (Chối bỏ trách nhiệm)** | Người dùng chối bỏ việc thực thi lệnh nguy hiểm (`reload`) | **Chi tiết Accounting**: Ghi nhận `username`, `role`, `source_ip`, `command`, `output`, `timestamp`. |
 | **Information Disclosure (Lộ lọt thông tin)** | Kỹ sư cấp thấp xem cấu hình nhạy cảm (`show running-config`) | **JEA (Just Enough Administration)**: Ánh xạ SSH Privilege Level 1, 5, 15. |
 | **Denial of Service (Từ chối dịch vụ)** | Spam API `/auth/login` làm cạn kiệt tài nguyên CPU/Bcrypt | **Sliding Window Rate Limiter**: 15 req/phút/IP cho login; 120 req/phút/IP toàn Gateway. |
-| **Elevation of Privilege (Leo thang đặc quyền)** | Chèn chuỗi `; configure terminal` vào lệnh `show version` | **Strict Whitelist Engine**: Chặn 100% toán tử shell bằng HTTP 422 trước khi chạm Netmiko. |
+| **Elevation of Privilege (Leo thang đặc quyền)** | Chèn chuỗi `; configure terminal` vào lệnh `show version` | **Strict Whitelist Engine**: So khớp chính xác hằng số và chặn 100% ký tự điều khiển nguy hiểm bằng HTTP 422 trước khi chạm Netmiko. |
 
 ---
 
@@ -53,7 +53,7 @@ stateDiagram-v2
     
     state "Đăng nhập với 2FA" as LoginFlow {
         state "POST /auth/login (Chỉ gửi user + pass)" as Step1
-        state "Trả về HTTP 401: TOTP 2FA code required" as Challenge
+        state "Trả về HTTP 401 (Thông báo chung chống lộ 2FA)" as Challenge
         state "POST /auth/login (Gửi user + pass + otp)" as Step2
         state "Trả về HTTP 200 + JWT Token" as TokenSuccess
         
@@ -70,13 +70,12 @@ stateDiagram-v2
      `otpauth://totp/NetMgmtSecureAPI:admin?secret=JBSWY3DPEHPK3PXP&issuer=NetMgmtSecureAPI`
 2. **Kích hoạt an toàn (`POST /auth/totp/verify`)**:
    - Người dùng quét mã trên ứng dụng Authenticator và gửi mã 6 số lên server.
-   - Server kiểm tra `pyotp.TOTP(secret).verify(code)`. Nếu thành công, cập nhật `is_totp_enabled = 1`.
+   - Server kiểm tra `pyotp.TOTP(secret).verify(code, valid_window=1)` (sai số ±30 giây). Nếu thành công, cập nhật `is_totp_enabled = 1`.
    - Nếu mã sai, trả về `HTTP 400 Bad Request` và **không kích hoạt** 2FA để tránh tình trạng người dùng bị khóa ngoài do quét lỗi.
 3. **Thách thức đăng nhập (`POST /auth/login`)**:
    - Nếu tài khoản có `is_totp_enabled == 1`:
-     - Nếu payload không có trường `otp` $\rightarrow$ Trả về `HTTP 401 Unauthorized` kèm thông báo `"TOTP 2FA code required for this account."`.
-     - Nếu `otp` không hợp lệ $\rightarrow$ Tăng biến đếm `failed_logins`, ghi vết `LOGIN_FAIL`, trả về `HTTP 401`.
-     - Nếu `otp` khớp chính xác $\rightarrow$ Reset `failed_logins = 0`, ghi vết `LOGIN_OK`, sinh JWT token.
+     - Nếu thiếu `otp` hoặc `otp` không hợp lệ $\rightarrow$ Tăng biến đếm `failed_logins`, tăng bộ đếm lỗi IP, ghi vết `LOGIN_FAIL` (`POST /auth/login (INVALID_OTP)`), trả về `HTTP 401 Unauthorized` kèm thông báo chung `"Tên đăng nhập, mật khẩu hoặc mã xác thực không chính xác."` để tránh lộ trạng thái bật/tắt 2FA.
+     - Nếu `otp` khớp chính xác $\rightarrow$ Reset `failed_logins = 0`, reset lỗi IP, ghi vết `LOGIN_OK`, sinh JWT token.
 
 ---
 
@@ -97,24 +96,27 @@ stateDiagram-v2
      $$\text{locked\_until} = \text{now\_utc} + 15\text{ phút}$$
    - Cập nhật trường `locked_until` trong CSDL.
    - Ghi nhận ngay 1 bản ghi vào `audit_log`:
-     - `status`: `DENIED`
-     - `command`: `LOGIN (ACCOUNT_LOCKED)`
+     - `status`: `LOGIN_FAIL`
+     - `command`: `POST /auth/login (ACCOUNT_LOCKED)`
      - Chuỗi băm SHA-256 được tính toán và liên kết ngay lập tức.
-3. **Từ chối truy cập tự động**:
+3. **Khóa song song tầng IP (IP Lockout trong RAM)**:
+   - Song song với bảng `users`, `rate_limiter.check_ip_lockout()` theo dõi số lần đăng nhập sai từ cùng địa chỉ IP trong 15 phút. Đạt $\ge 5$ lần $\rightarrow$ trả về `HTTP 423 Locked` kèm header `Retry-After`.
+4. **Từ chối truy cập tự động**:
    - Trong suốt thời gian khóa, mọi yêu cầu đăng nhập đối với tài khoản này đều bị từ chối với `HTTP 423 Locked` mà không cần tốn chi phí băm Bcrypt, giúp triệt tiêu rủi ro CPU exhaustion.
-4. **Tự động phục hồi (Self-Healing)**:
-   - Khi hết 15 phút, lần đăng nhập thành công tiếp theo sẽ tự động đặt lại `failed_logins = 0` và `locked_until = NULL`.
+5. **Tự động phục hồi (Self-Healing)**:
+   - Khi hết 15 phút, lần kiểm tra tiếp theo sau khi hết hạn sẽ tự động đặt lại `failed_logins = 0` và `locked_until = NULL`. *(Lưu ý: `seed_users()` chạy trong `lifespan` khi restart API cũng đặt lại bộ đếm khóa về 0).*
 
 ---
 
 ## 4. Kiểm soát tần suất truy cập (In-Memory Rate Limiting)
 
 ### 4.1. Kiến trúc Rate Limiter
-Mô-đun `src/api/rate_limiter.py` triển khai thuật toán **Fixed / Sliding Window in-memory** an toàn đa luồng (`threading.Lock`):
+Mô-đun `src/api/rate_limiter.py` triển khai thuật toán **Sliding Window in-memory** an toàn đa luồng (`threading.Lock`), trả kèm header `Retry-After` khi vượt ngưỡng:
 
 ```python
 # Cấu trúc lưu trữ trong bộ nhớ RAM
-_storage: Dict[str, List[float]]  # key -> [ts_1, ts_2, ..., ts_n]
+_requests: Dict[str, List[float]]          # key -> [ts_1, ts_2, ...]
+_ip_failed_logins: Dict[str, List[float]]  # client_ip -> [ts_1, ts_2, ...]
 ```
 
 ### 4.2. Phân tầng kiểm soát (Two-Tier Rate Limiting)
@@ -174,6 +176,6 @@ Chạy kịch bản 14 bài kiểm tra thực tế:
 powershell -ExecutionPolicy Bypass -File scripts/demo.ps1
 ```
 Kết quả hiển thị:
-- `[PASS] T11: TOTP 2FA (Setup, Verify, Login yeu cau OTP, Disable)`
+- `[PASS] T11: TOTP 2FA (Setup, Verify, thieu/sai/dung OTP, Disable)`
 - `[PASS] T12: Khoa tai khoan khi sai >= 5 lan (HTTP 423 Locked)`
-- **Tổng kết**: `14 PASSED / 14 TOTAL`.
+- **Tổng kết**: `14 PASSED / 14 TOTAL` *(riêng HTTP 429 được kiểm thử trong `pytest`)*.

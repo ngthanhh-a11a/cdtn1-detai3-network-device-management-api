@@ -49,12 +49,12 @@ Hệ thống được chuyển đổi từ mô hình Docker Compose sang cụm *
 | Thứ tự | File Manifest | Loại tài nguyên K8s | Mục đích & Đặc tả kỹ thuật |
 |:---:|---|---|---|
 | **00** | [00-namespace.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/00-namespace.yaml) | `Namespace` | Tạo không gian tên cô lập `netsec`. |
-| **01** | [01-secret.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/01-secret.yaml) | `Secret` | Lưu trữ an toàn `JWT_SECRET`, mật khẩu khởi tạo tài khoản API và SSH credentials thiết bị. |
+| **01** | [01-secret.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/01-secret.yaml) | `Secret` | Lưu trữ `JWT_SECRET`, mật khẩu khởi tạo tài khoản API và SSH credentials thiết bị *(dạng `stringData` plaintext chỉ dùng cho lab demo; production phải quản lý bằng Sealed Secrets / External Secrets ngoài Git)*. |
 | **02** | [02-configmap.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/02-configmap.yaml) | `ConfigMap` | Khai báo biến môi trường: `ENVIRONMENT=production`, Rate Limits, trỏ DNS 3 router (`router-r1`, `router-r2`, `router-r3`). |
 | **03** | [03-pvc.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/03-pvc.yaml) | `PersistentVolumeClaim` | Cấp phát 1Gi dung lượng lưu trữ bền vững cho CSDL SQLite (`audit.db`). |
 | **04** | [04-routers.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/04-routers.yaml) | `Deployment` & `Service` | Khởi chạy 3 router Cisco giả lập (R1, R2, R3) chạy non-root (UID 10002) và mở Service `ClusterIP` cổng 22. |
 | **05** | [05-api.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/05-api.yaml) | `Deployment` | Triển khai API Gateway: `replicas: 1`, `strategy: Recreate`, InitContainer tự động seed CSDL, probes liveness/readiness `/health`. |
-| **06** | [06-networkpolicy.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/06-networkpolicy.yaml) | `NetworkPolicy` | Thiết lập bảo mật Zero-Trust: Chỉ cho phép Pod API kết nối TCP 22 tới router. |
+| **06** | [06-networkpolicy.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/06-networkpolicy.yaml) | `NetworkPolicy` | Thiết lập bảo mật Zero-Trust: Chỉ cho phép Pod API kết nối TCP 22 tới router *(cần CNI hỗ trợ NetworkPolicy như Calico/Cilium để enforce thực tế)*. |
 | **07** | [07-service.yaml](file:///c:/Users/ADMIN/Desktop/cdtn1/deploy/k8s/07-service.yaml) | `Service` | Dịch vụ `NodePort: 30080` mở cổng truy cập Swagger UI trực tiếp từ máy host. |
 
 ---
@@ -80,7 +80,7 @@ Hệ thống được chuyển đổi từ mô hình Docker Compose sang cụm *
 
 ### 3.3. Định danh mạng động CoreDNS
 - Không phụ thuộc vào IP tĩnh như Docker Compose (`172.20.0.11-13`).
-- API tự động phân giải địa chỉ router qua dịch vụ DNS nội bộ của Kubernetes:
+- `02-configmap.yaml` cấu hình tên ngắn `router-r1`, `router-r2`, `router-r3`; CoreDNS trong namespace `netsec` tự phân giải tương ứng tới:
   - Router 1: `router-r1.netsec.svc.cluster.local:22`
   - Router 2: `router-r2.netsec.svc.cluster.local:22`
   - Router 3: `router-r3.netsec.svc.cluster.local:22`
@@ -108,7 +108,7 @@ kubectl get pods,svc,pvc -n netsec
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/demo-k8s.ps1
 ```
-Script sẽ kiểm tra phản hồi qua `NodePort 30080` (hoặc cổng `8000` nếu port-forward) và thực thi 14 bài test kiểm tra xác thực, RBAC, JEA, Whitelist, Hash Chain, 2FA và Lockout.
+Script sẽ kiểm tra phản hồi qua `NodePort 30080` (hoặc cổng `8000` nếu port-forward) và gọi `demo.ps1 -Mode k8s` thực thi 14 bài test kiểm tra xác thực, RBAC, JEA, Whitelist, Hash Chain, 2FA và Lockout. Sau bài test T12, script tự chạy `kubectl rollout restart deployment/netsec-api -n netsec` để xóa trạng thái khóa IP trong RAM và mở khóa tài khoản SQLite *(lưu ý: nếu đang dùng `kubectl port-forward`, cần chạy lại lệnh port-forward sau khi pod restart)*.
 
 ### Bước 4: Mở Swagger UI tương tác trực tiếp
 - Trực tiếp qua NodePort: `http://localhost:30080/docs`
