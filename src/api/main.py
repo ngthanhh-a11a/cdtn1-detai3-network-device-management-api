@@ -4,6 +4,7 @@ import asyncio
 from typing import Optional
 import pyotp
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -95,6 +96,39 @@ def get_client_ip(request: Request) -> str:
     if request.client and request.client.host:
         return request.client.host
     return "127.0.0.1"
+
+
+MAX_AUDIT_COMMAND_LENGTH = 256
+
+
+def command_for_audit(raw_command: str) -> str:
+    """Bound the size of a rejected, untrusted command before storing it."""
+    if len(raw_command) <= MAX_AUDIT_COMMAND_LENGTH:
+        return raw_command
+    return f"{raw_command[:MAX_AUDIT_COMMAND_LENGTH]}...[truncated, original length {len(raw_command)}]"
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error_handler(request: Request, exc: RequestValidationError):
+    """Return 422 without echoing the input, and audit rejected login bodies.
+
+    FastAPI's default handler copies the input into the response, which raises
+    (HTTP 500) when the input holds a lone surrogate.
+    """
+    if request.url.path == "/auth/login":
+        body = exc.body if isinstance(exc.body, dict) else {}
+        username = body.get("username")
+        if not isinstance(username, str) or not username:
+            username = "(invalid)"
+        record_audit(
+            username=username[:50],
+            role="anonymous",
+            source_ip=get_client_ip(request),
+            status="LOGIN_FAIL",
+            command="POST /auth/login (INVALID_INPUT)",
+        )
+    errors = [{key: err[key] for key in ("type", "loc", "msg")} for err in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/health", response_model=HealthResponse, tags=["General"])
@@ -246,7 +280,21 @@ def setup_totp(
 ):
     """Generate a new TOTP secret and provisioning URI for 2FA onboarding."""
     client_ip = get_client_ip(request)
-    secret, uri = setup_user_totp(current_user["username"])
+    result = setup_user_totp(current_user["username"])
+
+    if result is None:
+        record_audit(
+            username=current_user["username"],
+            role=current_user["role"].value,
+            source_ip=client_ip,
+            status="DENIED",
+            command="POST /auth/totp/setup (ALREADY_ENABLED)",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Xác thực 2 bước đang bật. Vui lòng tắt bằng mật khẩu (POST /auth/totp/disable) trước khi thiết lập lại.",
+        )
+    secret, uri = result
 
     record_audit(
         username=current_user["username"],
@@ -381,7 +429,7 @@ async def run_device_command(
             role=role.value,
             source_ip=client_ip,
             device_id=device_id,
-            command=cmd_req.command,
+            command=command_for_audit(cmd_req.command),
             status="DENIED",
         )
         raise e

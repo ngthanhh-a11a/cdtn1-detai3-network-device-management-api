@@ -114,6 +114,7 @@ Payload 2:
 > *"Em bật 2FA cho tài khoản admin để demo."*
 
 1. `POST /auth/totp/setup` → **Execute** → copy `secret`
+   > **Nếu trả về `409`** (2FA còn bật từ lần demo trước): gọi `POST /auth/totp/disable` với `{ "password": "<mật khẩu admin>" }`, rồi gọi lại `setup`. Nếu token đã hết hạn thì đăng nhập lại (kèm `otp`) trước.
 2. Lấy mã OTP *(chọn 1 cách)*:
    - **Điện thoại:** Google Authenticator → `+` → Nhập khóa → dán secret → lấy mã 6 số
    - **PowerShell:**

@@ -2,7 +2,9 @@
 
 from datetime import timedelta
 import pytest
+from src.api.audit import compute_row_hash, record_audit
 from src.api.auth import create_access_token
+from src.api.database import get_db_connection
 
 
 def get_token_for(client, username, password):
@@ -233,3 +235,98 @@ def test_device_connection_failure_returns_502_or_504(client, monkeypatch):
     )
     assert resp.status_code in (502, 504)
 
+
+@pytest.mark.parametrize(
+    "body, expected_status",
+    [
+        (b'{"command": "' + b"a" * 70 + b'"}', 422),
+        (b'{"command": "show version; ' + b"a" * 100_000 + b'"}', 422),
+        (b'{"command": ""}', 422),
+        (b'{"command": "show \\ud800"}', 403),
+    ],
+    ids=["over-64", "huge", "empty", "lone-surrogate"],
+)
+def test_rejected_command_is_audited(client, body, expected_status):
+    """Every rejected command leaves a bounded DENIED record with a valid hash."""
+    token = get_token_for(client, "admin", "admin123")
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    last_row = "SELECT * FROM audit_log ORDER BY id DESC LIMIT 1;"
+
+    conn = get_db_connection()
+    before = conn.execute(last_row).fetchone()["id"]
+
+    resp = client.post("/devices/r1/commands", content=body, headers=headers)
+    assert resp.status_code == expected_status
+
+    row = conn.execute(last_row).fetchone()
+    conn.close()
+    assert row["id"] == before + 1
+    assert row["status"] == "DENIED"
+    assert len(row["command"]) < 320
+    fields = ("prev_hash", "ts_utc", "username", "role", "source_ip",
+              "device_id", "command", "status", "device_output")
+    assert compute_row_hash(**{k: row[k] for k in fields}) == row["hash"]
+
+
+def fetch_last_audit_row():
+    conn = get_db_connection()
+    row = dict(conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 1;").fetchone())
+    conn.close()
+    return row
+
+
+def row_hash_matches(row):
+    fields = ("prev_hash", "ts_utc", "username", "role", "source_ip",
+              "device_id", "command", "status", "device_output")
+    return compute_row_hash(**{k: row[k] for k in fields}) == row["hash"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        rb'{"username": "a\ud800", "password": "x"}',
+        rb'{"username": "admin", "password": "x\ud800"}',
+        rb'{"username": "admin", "password": "x", "otp": "\ud800"}',
+        b'{"username": "' + b"a" * 60 + rb'\ud800", "password": "x"}',
+    ],
+    ids=["username", "password", "otp", "long-username"],
+)
+def test_login_with_lone_surrogate_is_rejected_and_audited(client, body):
+    """A lone surrogate must give 422 and a LOGIN_FAIL record, never 500."""
+    before = fetch_last_audit_row()["id"]
+
+    resp = client.post("/auth/login", content=body, headers={"Content-Type": "application/json"})
+    assert resp.status_code == 422
+    assert all("input" not in err for err in resp.json()["detail"])
+
+    row = fetch_last_audit_row()
+    assert row["id"] == before + 1
+    assert row["status"] == "LOGIN_FAIL"
+    assert row["command"] == "POST /auth/login (INVALID_INPUT)"
+    assert len(row["username"]) <= 60
+    assert row_hash_matches(row)
+
+
+def test_totp_disable_with_lone_surrogate_returns_422(client):
+    token = get_token_for(client, "admin", "admin123")
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    resp = client.post("/auth/totp/disable", content=rb'{"password": "x\ud800"}', headers=headers)
+    assert resp.status_code == 422
+
+
+def test_record_audit_escapes_surrogates_and_keeps_valid_text(client):
+    """Valid text is stored unchanged, so hashes of older records stay valid."""
+    valid = "Lệnh bị từ chối \\ud800 | 😀"
+    record_audit(username=valid, role="anonymous", source_ip="1.2.3.4",
+                 status="DENIED", command=valid, device_output=valid)
+    row = fetch_last_audit_row()
+    assert (row["username"], row["command"], row["device_output"]) == (valid, valid, valid)
+    assert row_hash_matches(row)
+
+    record_audit(username="u\ud800", role="anonymous", source_ip="1.2.3.4",
+                 status="DENIED", device_id="d\udfff", command="c\ud800",
+                 device_output="o\ud800")
+    row = fetch_last_audit_row()
+    assert row["username"] == "u\\ud800"
+    assert row["device_id"] == "d\\udfff"
+    assert row_hash_matches(row)

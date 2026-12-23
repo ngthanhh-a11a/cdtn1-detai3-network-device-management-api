@@ -195,3 +195,25 @@ def test_t12_global_rate_limiting_middleware(client, monkeypatch):
     assert resp_exceeded.status_code == 429
     assert "tần suất" in resp_exceeded.json()["detail"].lower()
     assert "Retry-After" in resp_exceeded.headers
+
+
+def test_totp_setup_refused_while_2fa_enabled(client):
+    """A stolen JWT alone must not be able to switch 2FA off through setup."""
+    token = get_token_for(client, "viewer", "viewer123")
+    headers = {"Authorization": f"Bearer {token}"}
+    secret = client.post("/auth/totp/setup", headers=headers).json()["secret"]
+    try:
+        code = pyotp.TOTP(secret).now()
+        assert client.post("/auth/totp/verify", headers=headers, json={"code": code}).status_code == 200
+
+        resp = client.post("/auth/totp/setup", headers=headers)
+        assert resp.status_code == 409
+        assert "secret" not in resp.json()
+
+        # 2FA stays on with the original secret
+        cred = {"username": "viewer", "password": "viewer123"}
+        assert client.post("/auth/login", json=cred).status_code == 401
+        cred["otp"] = pyotp.TOTP(secret).now()
+        assert client.post("/auth/login", json=cred).status_code == 200
+    finally:
+        client.post("/auth/totp/disable", headers=headers, json={"password": "viewer123"})

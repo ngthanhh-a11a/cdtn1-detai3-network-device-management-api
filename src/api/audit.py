@@ -31,6 +31,13 @@ def compute_row_hash(
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _utf8_safe(value: Optional[str]) -> Optional[str]:
+    """Escape lone surrogates; any valid string is returned unchanged."""
+    if value is None:
+        return None
+    return value.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def record_audit(
     username: str,
     role: str,
@@ -42,6 +49,10 @@ def record_audit(
 ) -> int:
     """Thread-safe append-only insert into audit_log with cryptographic hash linking."""
     ts_utc = datetime.now(timezone.utc).isoformat()
+    username = _utf8_safe(username)
+    device_id = _utf8_safe(device_id)
+    command = _utf8_safe(command)
+    device_output = _utf8_safe(device_output)
     truncated_output = (device_output or "")[:MAX_OUTPUT_LENGTH] if device_output else None
 
     with _audit_lock:

@@ -105,8 +105,11 @@ def reset_failed_logins(username: str) -> None:
     conn.close()
 
 
-def setup_user_totp(username: str) -> Tuple[str, str]:
-    """Generate a new TOTP secret and provisioning URI (unconfirmed state)."""
+def setup_user_totp(username: str) -> Optional[Tuple[str, str]]:
+    """Generate a new TOTP secret and provisioning URI (unconfirmed state).
+
+    Returns None and changes nothing if 2FA is already enabled.
+    """
     secret = pyotp.random_base32()
     uri = pyotp.totp.TOTP(secret).provisioning_uri(
         name=username,
@@ -115,11 +118,15 @@ def setup_user_totp(username: str) -> Tuple[str, str]:
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "UPDATE users SET totp_secret = ?, is_totp_enabled = 0 WHERE username = ?;",
+        "UPDATE users SET totp_secret = ? "
+        "WHERE username = ? AND COALESCE(is_totp_enabled, 0) = 0;",
         (secret, username),
     )
+    updated = cursor.rowcount
     conn.commit()
     conn.close()
+    if not updated:
+        return None
     return secret, uri
 
 

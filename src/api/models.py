@@ -26,7 +26,9 @@ class AllowedCommandsResponse(BaseModel):
 
 
 class CommandRequest(BaseModel):
-    command: str = Field(..., min_length=1, max_length=64)
+    # Length is checked by validate_and_resolve_command, so that rejected
+    # commands reach the handler and are written to the audit log.
+    command: str
 
 
 class CommandResponse(BaseModel):
